@@ -4,6 +4,6 @@ add_executable(
 )
 
 add_subdirectory(storage)
-add_subdirectory(token)
+add_subdirectory(tokenizer)
 
 target_link_libraries(heliosDB PRIVATE helios_storage helios_warnings)

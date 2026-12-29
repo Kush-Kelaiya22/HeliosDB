@@ -13,7 +13,7 @@
 #include <string.h>
 
 #include "test_util.h"
-#include "token/tokenizer.h"
+#include "tokenizer/tokenizer.h"
 
 #define MAX_EXP_TOKENS 32
 

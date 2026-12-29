@@ -33,7 +33,7 @@ HeliosDB is a fast and modular database engine and storage system. It provides p
 ## Implementation
 
 ### Stage 1: The Tokenizer (Complete)
-Implemented as the `helios_tokenizer` static library (`inc/token/`, `src/token/`).
+Implemented as the `helios_tokenizer` static library (`inc/tokenizer/`, `src/tokenizer/`).
 
 - **Splitter (`split_input`, `split_input_error`):**
   - Slices the caller's buffer into zero-copy `token_t` views (`16` bytes on 64-bit: `char*` + `uint32_t len` + `uint16_t type` + `uint16_t description`).
@@ -58,7 +58,7 @@ HeliosDB/
 |   |-- storage/
 |   |   |-- disktree.h
 |   |   +-- storage.h
-|   +-- token/
+|   +-- tokenizer/
 |       |-- commands.h
 |       +-- tokenizer.h
 |-- src/
@@ -69,7 +69,7 @@ HeliosDB/
 |   |   |-- CMakeLists.txt
 |   |   |-- disktree.c
 |   |   +-- storage.c
-|   +-- token/
+|   +-- tokenizer/
 |       |-- CMakeLists.txt
 |       |-- commands.c
 |       +-- tokenizer.c

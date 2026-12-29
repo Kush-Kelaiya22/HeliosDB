@@ -7,8 +7,8 @@
  * @version 0.1.0
  */
 
-#include <token/tokenizer.h>
-#include <token/commands.h>
+#include <tokenizer/tokenizer.h>
+#include <tokenizer/commands.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>

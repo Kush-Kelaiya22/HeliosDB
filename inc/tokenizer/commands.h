@@ -11,7 +11,7 @@
 
 #ifndef __COMMANDS__
 #define __COMMANDS__
-#include <token/tokenizer.h>
+#include <tokenizer/tokenizer.h>
 
 #ifdef __cplusplus
 extern "C" {

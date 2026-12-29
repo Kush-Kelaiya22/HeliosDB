@@ -7,7 +7,7 @@
  * @version 0.1.0
  */
 
-#include <token/commands.h>
+#include <tokenizer/commands.h>
 #include <ctype.h>
 
 /* All entries are lowercase with compile-time lengths for ASCII tolower() matching. */
