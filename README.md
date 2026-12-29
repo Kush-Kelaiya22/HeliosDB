@@ -1,99 +1,60 @@
-# Input parser (C++)
+# HeliosDB (C++)
 
-Reads HeliosDB commands as text and turns them into checked C++ objects, ready for an executor to run. This is the work for issue #6.
+> [!WARNING]
+> **Work in progress.** HeliosDB can't store or query data yet. So far it can read commands and check them.
 
-It doesn't run commands or store data. That needs the executor and the storage engine.
+HeliosDB is a database engine and storage system built from scratch. This is the main branch of the C++ version. The C version is on the [`c`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/c) branch.
 
-## How it works
+## Progress
+
+| Part | Status |
+|---|---|
+| Split input into tokens | Working |
+| Identify token types | Working |
+| Turn tokens into commands | Working |
+| Check commands for mistakes | Working |
+| Command line tool | In progress: checks commands, but can't run them |
+| Storage engine | Not started |
+| Run commands | Not started |
+| Public API | Not started |
+
+**Where the code is:** the working parts are on [`6-input-parser-cpp`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/6-input-parser-cpp), the branch for issue [#6](https://github.com/Kush-Kelaiya22/HeliosDB/issues/6), and are waiting to be merged here.
+
+### Commands
+
+"Understood" means that the command is read and checked. No command runs yet.
+
+| Command | Status |
+|---|---|
+| `CREATE DATABASE`, `CREATE TABLE` | Understood |
+| `INSERT` | Understood |
+| `SELECT` with `WHERE` and `ORDER BY` | Understood |
+| `USE`, `SHOW`, `DESC` | Understood |
+| `HELP`, `EXIT` | Working |
+| `UPDATE`, `DELETE` | Planned |
+
+## Build and test
+
+You need Git, CMake 3.21 or newer, and a C++20 compiler such as GCC 11 or newer.
 
 ```
-text  ->  tokens  ->  command  ->  verified command, or an error
-```
-
-| Step | What it does | Code |
-|---|---|---|
-| Word tokenization | Splits text into keywords, names, operators and punctuation | `src/token/tokenizer.cpp` |
-| Input data tokenization | Recognises numbers, text, booleans and `NULL`, then converts them to values | `src/token/tokenizer.cpp`, `src/parser/parser.cpp` |
-| Token to command conversion | Builds one struct per command, such as `Select` or `Insert` | `src/parser/parser.cpp`, `inc/parser/command.hpp` |
-| Command verification | Finds mistakes such as a repeated column or a missing value | `src/parser/verifier.cpp` |
-
-`src/parser/printer.cpp` prints commands and errors, and `src/helios.cpp` is the command line tool.
-
-## Try it
-
-Run these from the top folder of the repository. You need CMake 3.21 and a C++20 compiler.
-
-```
+git clone https://github.com/Kush-Kelaiya22/HeliosDB.git
+cd HeliosDB
+git switch 6-input-parser-cpp
 cmake -S . -B build
 cmake --build build
-```
-
-Then start `heliosDB` from the `build` folder. Where exactly it is depends on your compiler, for example `build/src/heliosDB`.
-
-A valid command is printed back in parts:
-
-```
-$ heliosDB -c "SELECT name FROM users WHERE age >= 18 ORDER BY name;"
-SELECT FROM users
-  columns:  name
-  where:    (age >= 18)
-  order by: name ASC
-```
-
-A mistake is reported with its position:
-
-```
-$ heliosDB -c "INSERT INTO users(id, name) VALUES (1);"
-error at line 1, column 36: this row has 1 value(s), but 2 were expected
-  INSERT INTO users(id, name) VALUES (1);
-                                     ^
-```
-
-Add `--tokens` to see the tokens too. Without `-c`, the tool opens a prompt, where `HELP` lists the commands and `EXIT` leaves.
-
-## Supported commands
-
-```sql
-CREATE DATABASE shop;
-USE shop;
-CREATE TABLE users (id INT, name TEXT);
-INSERT INTO users (id, name) VALUES (1, 'Sam'), (2, 'Ana');
-SELECT id, name FROM users WHERE id > 1 AND name != 'Ana' ORDER BY id DESC;
-SHOW DATABASES;
-SHOW TABLES;
-DESC users;
-HELP;
-EXIT;
-```
-
-Column types: `INT`, `FLOAT`, `DECIMAL`, `DATETIME`, `BOOL`, `TEXT`, `BLOB`.
-
-Not supported yet: `UPDATE`, `DELETE`, `DROP`, joins, aliases, and constraints such as `PRIMARY KEY`.
-
-## Use it from C++
-
-```cpp
-#include <parser/parser.hpp>
-
-for (const helios::ParseResult& result : helios::parse(input)) {
-	if (const auto* error = std::get_if<helios::Diagnostic>(&result)) {
-		std::cerr << helios::format_error(input, *error) << "\n";
-	} else {
-		const auto& command = std::get<helios::Command>(result);
-		// Run the command here.
-	}
-}
-```
-
-There is one result per command. A mistake in one command doesn't stop the ones after it.
-
-## Tests
-
-```
 ctest --test-dir build --output-on-failure
 ```
 
-With Visual Studio, add `-C Debug`.
+## Try it
 
-- `tests/test_tokenizer.cpp` checks the tokens. It includes the 59 cases from the C tokenizer, so both split text the same way.
-- `tests/test_parser.cpp` checks commands, data values, error positions and verification.
+This checks a command and prints its parts:
+
+```
+$ ./build/src/heliosDB -c "SELECT name FROM users WHERE age >= 18;"
+SELECT FROM users
+  columns:  name
+  where:    (age >= 18)
+```
+
+Run `heliosDB` without arguments for an interactive prompt, or add `--tokens` to see the tokens.
