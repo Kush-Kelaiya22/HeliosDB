@@ -427,6 +427,355 @@ static int test_split_errors_and_overflow(void)
     return PASS;
 }
 
+typedef struct {
+    const char*  raw;
+    token_type_t type;
+    token_desc_t desc;
+} expect_tok_t;
+
+static int test_token_analyzer(void)
+{
+    const expect_tok_t cases[] = {
+        { ".exit",       token_command,    token_cmd_exit },
+        { ".HELP",       token_command,    token_cmd_help },
+        { ".clear",      token_command,    token_cmd_clear },
+        { ".status",     token_command,    token_cmd_status },
+        { ".tables",     token_command,    token_cmd_tables },
+        { ".dbs",        token_command,    token_cmd_dbs },
+        { ".foo",        token_error,      token_desc_none },
+
+        { "SeLeCt",      token_query,      token_query_select },
+        { "SHOW",        token_query,      token_query_show },
+        { "DATABASES",   token_query,      token_query_databases },
+        { "TABLES",      token_query,      token_query_tables },
+        { "IF",          token_query,      token_query_if },
+        { "EXISTS",      token_query,      token_query_exists },
+        { "DESCRIBE",    token_query,      token_query_describe },
+        { "JOIN",        token_join,       token_join_join },
+        { "LEFT",        token_join,       token_join_left },
+        { "ON",          token_join,       token_join_on },
+        { "PRIMARY",     token_constraint, token_constraint_primary },
+        { "KEY",         token_constraint, token_constraint_key },
+        { "WHERE",       token_filter,     token_filter_where },
+        { "AND",         token_filter,     token_filter_and },
+        { "LIMIT",       token_filter,     token_filter_limit },
+        { "ORDER",       token_sort,       token_sort_order },
+        { "BY",          token_sort,       token_sort_by },
+        { "DESC",        token_sort,       token_sort_desc },
+        { "COUNT",       token_func,       token_func_count },
+        { "INT",         token_datatype,   token_data_int },
+        { "VARCHAR",     token_datatype,   token_data_varchar },
+        { "BLOB",        token_datatype,   token_data_blob },
+
+        { "TRUE",        token_literal,    token_lit_bool },
+        { "false",       token_literal,    token_lit_bool },
+        { "NULL",        token_literal,    token_lit_null },
+        { "'Alice'",     token_literal,    token_lit_text },
+        { "'alice'",     token_literal,    token_lit_text },
+        { "\"hi\"",      token_literal,    token_lit_text },
+        { "0",           token_literal,    token_lit_int },
+        { "42",          token_literal,    token_lit_int },
+        { "3.14",        token_literal,    token_lit_float },
+        { "0xFF01",      token_literal,    token_lit_blob },
+        { "0Xdeadbeef",  token_literal,    token_lit_blob },
+
+        { "1.2.3",       token_error,      token_desc_none },
+        { "5.",          token_error,      token_desc_none },
+        { "12abc",       token_error,      token_desc_none },
+        { "0x",          token_error,      token_desc_none },
+        { "0xF",         token_error,      token_desc_none },
+        { "0xZZ",        token_error,      token_desc_none },
+        { "'unclosed",   token_error,      token_desc_none },
+
+        { "users",       token_identity,   token_desc_none },
+        { "_col_1",      token_identity,   token_desc_none },
+
+        { "==",          token_opr,        token_opr_eq },
+        { "!=",          token_opr,        token_opr_neq },
+        { "<=",          token_opr,        token_opr_lte },
+        { ">=",          token_opr,        token_opr_gte },
+        { "=",           token_opr,        token_opr_eq },
+        { "<",           token_opr,        token_opr_lt },
+        { ">",           token_opr,        token_opr_gt },
+        { "+",           token_opr,        token_opr_add },
+        { "-",           token_opr,        token_opr_sub },
+        { "*",           token_opr,        token_opr_mul },
+        { "/",           token_opr,        token_opr_div },
+        { "%",           token_opr,        token_opr_mod },
+        { ".",           token_opr,        token_opr_dot },
+
+        { ",",           token_punc,       token_punc_comma },
+        { ";",           token_punc,       token_punc_semicolon },
+        { "(",           token_punc,       token_punc_lparen },
+        { ")",           token_punc,       token_punc_rparen },
+        { "[",           token_punc,       token_punc_lbracket },
+        { "]",           token_punc,       token_punc_rbracket },
+
+        { "@",           token_error,      token_desc_none },
+        { "!",           token_error,      token_desc_none },
+        { "\x01",        token_error,      token_desc_none }
+    };
+
+    constexpr uint32_t count = (uint32_t)(sizeof(cases) / sizeof(cases[0]));
+    for (uint32_t i = 0; i < count; i++)
+    {
+        token_t tok = {
+            .token = (char*)cases[i].raw,
+            .len = (uint32_t)strlen(cases[i].raw),
+            .type = token_type_none,
+            .description = token_desc_none
+        };
+        token_analyzer(&tok);
+        EXPECT(tok.type == cases[i].type);
+        EXPECT(tok.description == cases[i].desc);
+    }
+
+    token_t empty = { .token = nullptr, .len = 0, .type = token_type_none, .description = token_desc_none };
+    token_analyzer(&empty);
+    EXPECT(empty.type == token_error);
+    EXPECT(empty.description == token_desc_none);
+
+    token_analyzer(nullptr);
+    EXPECT(!identify_valid_literals(nullptr));
+
+    const char* query =
+        "SELECT a.name FROM d1.users a JOIN d2.orders b ON a.id=b.uid "
+        "WHERE a.name='Alice' ORDER BY b.id DESC LIMIT 5;";
+    const expect_tok_t exp_q[] = {
+        { "SELECT",  token_query,    token_query_select },
+        { "a",       token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "name",    token_identity, token_desc_none },
+        { "FROM",    token_query,    token_query_from },
+        { "d1",      token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "users",   token_identity, token_desc_none },
+        { "a",       token_identity, token_desc_none },
+        { "JOIN",    token_join,     token_join_join },
+        { "d2",      token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "orders",  token_identity, token_desc_none },
+        { "b",       token_identity, token_desc_none },
+        { "ON",      token_join,     token_join_on },
+        { "a",       token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "id",      token_identity, token_desc_none },
+        { "=",       token_opr,      token_opr_eq },
+        { "b",       token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "uid",     token_identity, token_desc_none },
+        { "WHERE",   token_filter,   token_filter_where },
+        { "a",       token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "name",    token_identity, token_desc_none },
+        { "=",       token_opr,      token_opr_eq },
+        { "'Alice'", token_literal,  token_lit_text },
+        { "ORDER",   token_sort,     token_sort_order },
+        { "BY",      token_sort,     token_sort_by },
+        { "b",       token_identity, token_desc_none },
+        { ".",       token_opr,      token_opr_dot },
+        { "id",      token_identity, token_desc_none },
+        { "DESC",    token_sort,     token_sort_desc },
+        { "LIMIT",   token_filter,   token_filter_limit },
+        { "5",       token_literal,  token_lit_int },
+        { ";",       token_punc,     token_punc_semicolon }
+    };
+    constexpr uint32_t exp_q_len = (uint32_t)(sizeof(exp_q) / sizeof(exp_q[0]));
+
+    token_vec_t vec = { 0 };
+    EXPECT(token_vec_init(&vec, 64));
+    EXPECT(tokenize(query, (uint32_t)strlen(query), &vec));
+    EXPECT(vec.len == exp_q_len);
+
+    for (uint32_t i = 0; i < exp_q_len; i++)
+    {
+        EXPECT(vec.tokens[i].type == exp_q[i].type);
+        EXPECT(vec.tokens[i].description == exp_q[i].desc);
+        EXPECT(vec.tokens[i].len == (uint32_t)strlen(exp_q[i].raw));
+        EXPECT(memcmp(vec.tokens[i].token, exp_q[i].raw, vec.tokens[i].len) == 0);
+    }
+
+    free_token_vec(&vec);
+    return PASS;
+}
+
+static const char* lit_type_name(token_type_t type)
+{
+    switch (type)
+    {
+        case token_literal: return "token_literal";
+        case token_error:   return "token_error";
+        default:            return "other";
+    }
+}
+
+static const char* lit_desc_name(token_desc_t desc)
+{
+    switch (desc)
+    {
+        case token_desc_none:           return "token_desc_none";
+        case token_lit_int:             return "token_lit_int";
+        case token_lit_float:           return "token_lit_float";
+        case token_lit_bool:            return "token_lit_bool";
+        case token_lit_text:            return "token_lit_text";
+        case token_lit_blob:            return "token_lit_blob";
+        case token_lit_null:            return "token_lit_null";
+        case token_err_invalid_number:  return "token_err_invalid_number";
+        case token_err_number_overflow: return "token_err_number_overflow";
+        case token_err_invalid_blob:    return "token_err_invalid_blob";
+        default:                        return "other";
+    }
+}
+
+static int test_decimals_and_literals(void)
+{
+    const expect_tok_t lit_cases[] = {
+        { "0",                token_literal, token_lit_int },
+        { "7",                token_literal, token_lit_int },
+        { "999999999999",     token_literal, token_lit_int },
+        { "9223372036854775807", token_literal, token_lit_int },
+        { "00000000000000000000000042", token_literal, token_lit_int },
+        { "0.0",              token_literal, token_lit_float },
+        { "0.0001",           token_literal, token_lit_float },
+        { "3.14",             token_literal, token_lit_float },
+        { "19.99",            token_literal, token_lit_float },
+        { "123456.789012345", token_literal, token_lit_float },
+
+        { "''",               token_literal, token_lit_text },
+        { "\"\"",             token_literal, token_lit_text },
+        { "'0.5'",            token_literal, token_lit_text },
+        { "'Alice'",          token_literal, token_lit_text },
+        { "'it\\'s\\n100%'",  token_literal, token_lit_text },
+        { "\"path\\\\file\\t\\r\\0\"", token_literal, token_lit_text },
+
+        { "true",             token_literal, token_lit_bool },
+        { "TRUE",             token_literal, token_lit_bool },
+        { "false",            token_literal, token_lit_bool },
+        { "FALSE",            token_literal, token_lit_bool },
+        { "null",             token_literal, token_lit_null },
+        { "NULL",             token_literal, token_lit_null },
+
+        { "0x00",             token_literal, token_lit_blob },
+        { "0x0A1B",           token_literal, token_lit_blob },
+        { "0XdeadBEEF",       token_literal, token_lit_blob },
+
+        { "9223372036854775808",           token_error, token_desc_none },
+        { "99999999999999999999999999999", token_error, token_desc_none },
+
+        { "1.2.3",            token_error,   token_desc_none },
+        { "0..1",             token_error,   token_desc_none },
+        { "5.",               token_error,   token_desc_none },
+        { "0.",               token_error,   token_desc_none },
+        { "12.34a",           token_error,   token_desc_none },
+        { "1e5",              token_error,   token_desc_none },
+        { "99_00",            token_error,   token_desc_none },
+        { "00abc",            token_error,   token_desc_none },
+
+        { "0x",               token_error,   token_desc_none },
+        { "0X",               token_error,   token_desc_none },
+        { "0xF",              token_error,   token_desc_none },
+        { "0xABC",            token_error,   token_desc_none },
+        { "0x1G",             token_error,   token_desc_none },
+        { "0x12.34",          token_error,   token_desc_none },
+        { "0xZZ",             token_error,   token_desc_none }
+    };
+
+    printf("--- decimals / literals / overflow ---\n");
+    constexpr uint32_t lit_count = (uint32_t)(sizeof(lit_cases) / sizeof(lit_cases[0]));
+    for (uint32_t i = 0; i < lit_count; i++)
+    {
+        token_t tok = {
+            .token = (char*)lit_cases[i].raw,
+            .len = (uint32_t)strlen(lit_cases[i].raw),
+            .type = token_type_none,
+            .description = token_desc_none
+        };
+        token_analyzer(&tok);
+        printf("  %-30s -> %-13s / %s\n", lit_cases[i].raw, lit_type_name(tok.type), lit_desc_name(tok.description));
+        EXPECT(tok.type == lit_cases[i].type);
+        EXPECT(tok.description == lit_cases[i].desc);
+    }
+
+    char huge_float[314];
+    huge_float[0] = '1';
+    memset(huge_float + 1, '0', 309);
+    huge_float[310] = '.';
+    huge_float[311] = '5';
+    huge_float[312] = '\0';
+    token_t huge_tok = {
+        .token = huge_float,
+        .len = 312,
+        .type = token_type_none,
+        .description = token_desc_none
+    };
+    token_analyzer(&huge_tok);
+    printf("  %-30s -> %-13s / %s\n", "1<309 zeros>.5", lit_type_name(huge_tok.type), lit_desc_name(huge_tok.description));
+    EXPECT(huge_tok.type == token_error);
+    EXPECT(huge_tok.description == token_desc_none);
+
+    token_vec_t vec = { 0 };
+    EXPECT(token_vec_init(&vec, 64));
+
+    const char* ins = "INSERT INTO prices VALUES (1, 19.99, 0.05, -42.5, 'USD', true, NULL, 0x0A1B);";
+    const expect_tok_t exp_ins[] = {
+        { "INSERT", token_query,    token_query_insert },
+        { "INTO",   token_query,    token_query_into },
+        { "prices", token_identity, token_desc_none },
+        { "VALUES", token_query,    token_query_values },
+        { "(",      token_punc,     token_punc_lparen },
+        { "1",      token_literal,  token_lit_int },
+        { ",",      token_punc,     token_punc_comma },
+        { "19.99",  token_literal,  token_lit_float },
+        { ",",      token_punc,     token_punc_comma },
+        { "0.05",   token_literal,  token_lit_float },
+        { ",",      token_punc,     token_punc_comma },
+        { "-",      token_opr,      token_opr_sub },
+        { "42.5",   token_literal,  token_lit_float },
+        { ",",      token_punc,     token_punc_comma },
+        { "'USD'",  token_literal,  token_lit_text },
+        { ",",      token_punc,     token_punc_comma },
+        { "true",   token_literal,  token_lit_bool },
+        { ",",      token_punc,     token_punc_comma },
+        { "NULL",   token_literal,  token_lit_null },
+        { ",",      token_punc,     token_punc_comma },
+        { "0x0A1B", token_literal,  token_lit_blob },
+        { ")",      token_punc,     token_punc_rparen },
+        { ";",      token_punc,     token_punc_semicolon }
+    };
+    constexpr uint32_t exp_ins_len = (uint32_t)(sizeof(exp_ins) / sizeof(exp_ins[0]));
+
+    EXPECT(tokenize(ins, (uint32_t)strlen(ins), &vec));
+    EXPECT(vec.len == exp_ins_len);
+    for (uint32_t i = 0; i < exp_ins_len; i++)
+    {
+        EXPECT(vec.tokens[i].type == exp_ins[i].type);
+        EXPECT(vec.tokens[i].description == exp_ins[i].desc);
+        EXPECT(vec.tokens[i].len == (uint32_t)strlen(exp_ins[i].raw));
+        EXPECT(memcmp(vec.tokens[i].token, exp_ins[i].raw, vec.tokens[i].len) == 0);
+    }
+
+    token_vec_reset(&vec);
+    const char* bad_lits = "SELECT 1.2.3, 5., 0xF, 0xZZ FROM t;";
+    EXPECT(tokenize(bad_lits, (uint32_t)strlen(bad_lits), &vec));
+    EXPECT(vec.len == 11);
+    EXPECT(vec.tokens[1].type == token_error && vec.tokens[1].description == token_desc_none);
+    EXPECT(vec.tokens[3].type == token_error && vec.tokens[3].description == token_desc_none);
+    EXPECT(vec.tokens[5].type == token_error && vec.tokens[5].description == token_desc_none);
+    EXPECT(vec.tokens[7].type == token_error && vec.tokens[7].description == token_desc_none);
+
+    token_vec_reset(&vec);
+    const char* q_err1 = "SELECT 'unclosed;";
+    EXPECT(!tokenize(q_err1, (uint32_t)strlen(q_err1), &vec));
+    EXPECT(vec.len == 0);
+
+    const char* q_err2 = "SELECT 'bad\\q';";
+    EXPECT(!tokenize(q_err2, (uint32_t)strlen(q_err2), &vec));
+    EXPECT(vec.len == 0);
+
+    free_token_vec(&vec);
+    return PASS;
+}
+
 static int test_invalid_args(void)
 {
     token_vec_t vec = { 0 };
@@ -445,6 +794,8 @@ int main(void)
     RUN_TEST(test_vec_growth_and_reuse);
     RUN_TEST(test_partial_tokens_on_error);
     RUN_TEST(test_split_errors_and_overflow);
+    RUN_TEST(test_token_analyzer);
+    RUN_TEST(test_decimals_and_literals);
     RUN_TEST(test_invalid_args);
     return PASS;
 }

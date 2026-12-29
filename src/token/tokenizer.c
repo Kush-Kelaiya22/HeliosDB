@@ -8,6 +8,7 @@
  */
 
 #include <token/tokenizer.h>
+#include <token/commands.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -189,15 +190,222 @@ void split_input_error(const char* buffer, uint32_t len, const token_vec_t* cons
 	fprintf(stderr, "Split error: token vector allocation failed (OOM or capacity overflow)\n");
 }
 
-void token_type_analyzer(token_t* const token)
+bool identify_valid_literals(token_t* const token)
 {
+	if (!token || !token->token || token->len == 0) return false;
+
+	unsigned char c = (unsigned char)token->token[0];
+
+	if (c == '\'' || c == '"')
+	{
+		if (token->len >= 2 && token->token[token->len - 1] == token->token[0])
+		{
+			token->type = token_literal;
+			token->description = token_lit_text;
+		}
+		else
+		{
+			token->type = token_error;
+			token->description = token_desc_none;
+		}
+		return true;
+	}
+
+	if (isdigit(c))
+	{
+		if (token->len >= 2 && token->token[0] == '0' &&
+			(token->token[1] == 'x' || token->token[1] == 'X'))
+		{
+			bool valid = (token->len >= 4) && (((token->len - 2) % 2) == 0);
+			if (valid)
+			{
+				for (uint32_t i = 2; i < token->len; i++)
+				{
+					if (!isxdigit((unsigned char)token->token[i]))
+					{
+						valid = false;
+						break;
+					}
+				}
+			}
+			if (valid)
+			{
+				token->type = token_literal;
+				token->description = token_lit_blob;
+			}
+			else
+			{
+				token->type = token_error;
+				token->description = token_desc_none;
+			}
+			return true;
+		}
+
+		bool valid = true;
+		uint32_t dots = 0;
+		for (uint32_t i = 0; i < token->len; i++)
+		{
+			if (token->token[i] == '.')
+			{
+				dots++;
+				if (dots > 1 || i + 1 == token->len)
+				{
+					valid = false;
+					break;
+				}
+			}
+			else if (!isdigit((unsigned char)token->token[i]))
+			{
+				valid = false;
+				break;
+			}
+		}
+
+		if (valid)
+		{
+			if (dots == 0)
+			{
+				uint64_t val = 0;
+				bool overflow = false;
+				for (uint32_t i = 0; i < token->len; i++)
+				{
+					uint64_t digit = (uint64_t)(token->token[i] - '0');
+					if (val > ((uint64_t)INT64_MAX - digit) / 10)
+					{
+						overflow = true;
+						break;
+					}
+					val = val * 10 + digit;
+				}
+				if (overflow)
+				{
+					token->type = token_error;
+					token->description = token_desc_none;
+					return true;
+				}
+				token->type = token_literal;
+				token->description = token_lit_int;
+			}
+			else
+			{
+				uint32_t i = 0;
+				while (i < token->len && token->token[i] == '0')
+				{
+					i++;
+				}
+				uint32_t int_digits = 0;
+				while (i < token->len && token->token[i] != '.')
+				{
+					int_digits++;
+					i++;
+				}
+				if (int_digits > 308)
+				{
+					token->type = token_error;
+					token->description = token_desc_none;
+					return true;
+				}
+				token->type = token_literal;
+				token->description = token_lit_float;
+			}
+		}
+		else
+		{
+			token->type = token_error;
+			token->description = token_desc_none;
+		}
+		return true;
+	}
+
+	return false;
 }
 
-void token_desc_analyzer(token_t* const token)
+void token_analyzer(token_t* const token)
 {
+	if (!token) return;
+	if (!token->token || token->len == 0)
+	{
+		token->type = token_error;
+		token->description = token_desc_none;
+		return;
+	}
+
+	unsigned char c = (unsigned char)token->token[0];
+
+	if (c == '.' && token->len > 1)
+	{
+		const keyword_entry_t* kw = lookup_keyword(token->token, token->len);
+		if (kw)
+		{
+			token->type = kw->type;
+			token->description = kw->desc;
+		}
+		else
+		{
+			token->type = token_error;
+			token->description = token_desc_none;
+		}
+		return;
+	}
+
+	if (identify_valid_literals(token)) return;
+
+	if (isalpha(c) || c == '_')
+	{
+		const keyword_entry_t* kw = lookup_keyword(token->token, token->len);
+		if (kw)
+		{
+			token->type = kw->type;
+			token->description = kw->desc;
+		}
+		else
+		{
+			token->type = token_identity;
+			token->description = token_desc_none;
+		}
+		return;
+	}
+
+	if (token->len == 2 && token->token[1] == '=')
+	{
+		switch (c)
+		{
+			case '=': token->type = token_opr; token->description = token_opr_eq;  return;
+			case '!': token->type = token_opr; token->description = token_opr_neq; return;
+			case '<': token->type = token_opr; token->description = token_opr_lte; return;
+			case '>': token->type = token_opr; token->description = token_opr_gte; return;
+			default:  break;
+		}
+	}
+
+	if (token->len == 1)
+	{
+		switch (c)
+		{
+			case '=': token->type = token_opr;  token->description = token_opr_eq;         return;
+			case '<': token->type = token_opr;  token->description = token_opr_lt;         return;
+			case '>': token->type = token_opr;  token->description = token_opr_gt;         return;
+			case '+': token->type = token_opr;  token->description = token_opr_add;        return;
+			case '-': token->type = token_opr;  token->description = token_opr_sub;        return;
+			case '*': token->type = token_opr;  token->description = token_opr_mul;        return;
+			case '/': token->type = token_opr;  token->description = token_opr_div;        return;
+			case '%': token->type = token_opr;  token->description = token_opr_mod;        return;
+			case '.': token->type = token_opr;  token->description = token_opr_dot;        return;
+			case ',': token->type = token_punc; token->description = token_punc_comma;     return;
+			case ';': token->type = token_punc; token->description = token_punc_semicolon; return;
+			case '(': token->type = token_punc; token->description = token_punc_lparen;    return;
+			case ')': token->type = token_punc; token->description = token_punc_rparen;    return;
+			case '[': token->type = token_punc; token->description = token_punc_lbracket;  return;
+			case ']': token->type = token_punc; token->description = token_punc_rbracket;  return;
+			default:  break;
+		}
+	}
+
+	token->type = token_error;
+	token->description = token_desc_none;
 }
 
-void token_err_analyzer(token_t* const token)
+void error_analyzer(token_t* const token)
 {
 }
 
@@ -212,9 +420,8 @@ bool tokenize(const char* const buffer, uint32_t len, token_vec_t* const token_v
 
 	for (uint32_t i = 0; i < token_vec->len; i++)
 	{
-		token_type_analyzer(&token_vec->tokens[i]);
-		token_desc_analyzer(&token_vec->tokens[i]);
-		token_err_analyzer(&token_vec->tokens[i]);
+		token_analyzer(&token_vec->tokens[i]);
+		error_analyzer(&token_vec->tokens[i]);
 	}
 
 	return true;
