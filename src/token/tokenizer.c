@@ -407,6 +407,101 @@ void token_analyzer(token_t* const token)
 
 void error_analyzer(token_t* const token)
 {
+	if (!token || token->type != token_error || token->description != token_desc_none) return;
+	if (!token->token || token->len == 0)
+	{
+		token->description = token_err_empty_token;
+		return;
+	}
+
+	unsigned char c = (unsigned char)token->token[0];
+
+	if (c == '.' && token->len > 1)
+	{
+		token->description = token_err_cmd_inv;
+		return;
+	}
+
+	if (c == '\'' || c == '"')
+	{
+		token->description = token_err_unterminated_text;
+		return;
+	}
+
+	if (isdigit(c))
+	{
+		if (token->len >= 2 && token->token[0] == '0' &&
+			(token->token[1] == 'x' || token->token[1] == 'X'))
+		{
+			token->description = token_err_invalid_blob;
+			return;
+		}
+
+		bool syntactically_valid = true;
+		uint32_t dots = 0;
+		for (uint32_t i = 0; i < token->len; i++)
+		{
+			if (token->token[i] == '.')
+			{
+				dots++;
+				if (dots > 1 || i + 1 == token->len)
+				{
+					syntactically_valid = false;
+					break;
+				}
+			}
+			else if (!isdigit((unsigned char)token->token[i]))
+			{
+				syntactically_valid = false;
+				break;
+			}
+		}
+
+		token->description = syntactically_valid ? token_err_number_overflow : token_err_invalid_number;
+		return;
+	}
+
+	token->description = token_err_invalid_char;
+}
+
+void display_token_error(const char* buffer, uint32_t len, const token_t* const token)
+{
+	if (!token || token->type != token_error) return;
+
+	const char* msg = "unknown token error";
+	switch (token->description)
+	{
+		case token_err_cmd_inv:           msg = "invalid command"; break;
+		case token_err_query_inv:         msg = "invalid query"; break;
+		case token_err_unterminated_text: msg = "unterminated string literal"; break;
+		case token_err_invalid_escape:    msg = "invalid escape sequence"; break;
+		case token_err_dangling_escape:   msg = "dangling escape at end of input"; break;
+		case token_err_invalid_number:    msg = "invalid numeric literal"; break;
+		case token_err_number_overflow:   msg = "numeric literal overflow"; break;
+		case token_err_invalid_blob:      msg = "invalid hex blob literal"; break;
+		case token_err_invalid_char:      msg = "invalid character or symbol"; break;
+		case token_err_empty_token:       msg = "empty token"; break;
+		default:                          break;
+	}
+
+	if (buffer && len > 0 && token->token && token->token >= buffer && token->token <= buffer + len)
+	{
+		uint32_t col = (uint32_t)(token->token - buffer) + 1;
+		fprintf(stderr, "Token error at col %u: %s\n  %.*s\n  ", col, msg, (int)len, buffer);
+		for (uint32_t s = 1; s < col; s++)
+		{
+			fputc(' ', stderr);
+		}
+		fputc('^', stderr);
+		for (uint32_t t = 1; t < token->len; t++)
+		{
+			fputc('~', stderr);
+		}
+		fputc('\n', stderr);
+		return;
+	}
+
+	fprintf(stderr, "Token error: %s\n", msg);
 }
 
 bool tokenize(const char* const buffer, uint32_t len, token_vec_t* const token_vec)
@@ -418,10 +513,22 @@ bool tokenize(const char* const buffer, uint32_t len, token_vec_t* const token_v
 		return false;
 	}
 
+	bool has_error = false;
 	for (uint32_t i = 0; i < token_vec->len; i++)
 	{
 		token_analyzer(&token_vec->tokens[i]);
 		error_analyzer(&token_vec->tokens[i]);
+		if (token_vec->tokens[i].type == token_error)
+		{
+			display_token_error(buffer, len, &token_vec->tokens[i]);
+			has_error = true;
+		}
+	}
+
+	if (has_error)
+	{
+		token_vec_reset(token_vec);
+		return false;
 	}
 
 	return true;
