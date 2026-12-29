@@ -21,9 +21,10 @@ extern "C" {
 	/**
 	 * @brief   High-level token category produced by the tokenizer.
 	 */
-	typedef enum : uint32_t
+	typedef enum : uint16_t
 	{
-		token_command = 0,
+		token_type_none = 0,
+		token_command,
 		token_query,
 		token_filter,
 		token_sort,
@@ -37,7 +38,7 @@ extern "C" {
 	/**
 	 * @brief   Fine-grained token descriptor or error classification.
 	 */
-	typedef enum : uint32_t
+	typedef enum : uint16_t
 	{
 		token_desc_none = 0,
 
@@ -66,6 +67,9 @@ extern "C" {
 		token_err_cmd_inv,
 		token_err_query_inv,
 		token_err_query_,
+		token_err_unterminated_text,
+		token_err_invalid_escape,
+		token_err_dangling_escape,
 
 		token_err_data_type_mismatch,
 		token_err_data_argument_mismatch
@@ -100,6 +104,14 @@ extern "C" {
 	 * @return        true on success, false on invalid arguments or push failure.
 	 */
 	bool split_input(const char* buffer, uint32_t len, token_vec_t* const token_vec);
+
+	/**
+	 * @brief     Prints diagnostic details and caret location for a split_input() failure.
+	 * @param[in] buffer    Input buffer passed to split_input().
+	 * @param[in] len       Length of the input buffer in bytes.
+	 * @param[in] token_vec Token vector populated up to the point of failure.
+	 */
+	void split_input_error(const char* buffer, uint32_t len, const token_vec_t* const token_vec);
 
 	/**
 	 * @brief         Assigns the high-level token type for a single token.
@@ -143,6 +155,12 @@ extern "C" {
 	 * @return        true on success, false on invalid pointer, overflow, or OOM.
 	 */
 	bool token_vec_push_back(token_vec_t* const  token_vec, token_t* const token);
+
+	/**
+	 * @brief         Clears active tokens and shrinks capacity back to 64 if capacity exceeds 4096.
+	 * @param[in,out] token_vec Token vector to reset (safe if NULL).
+	 */
+	void token_vec_reset(token_vec_t* const token_vec);
 
 	/**
 	 * @brief         Releases memory owned by a token vector and resets its state.
