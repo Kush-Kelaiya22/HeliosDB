@@ -33,6 +33,7 @@ bool split_input(const char* const buffer, uint32_t len, token_vec_t* const toke
 
 		if (c == '\'' || c == '"')
 		{
+			/* Strict escape whitelist; push trailing token_error without resetting so split_input_error() can report col. */
 			char quote = (char)c;
 			bool closed = false;
 			i++;
@@ -89,6 +90,7 @@ bool split_input(const char* const buffer, uint32_t len, token_vec_t* const toke
 		}
 		else if (isdigit(c))
 		{
+			/* Absorb alnum/'.' so malformed numbers (1.2.3, 12abc) and 0x blobs stay single slices for Stage 2/3. */
 			while (i < len && (isalnum((unsigned char)buffer[i]) || buffer[i] == '.'))
 			{
 				i++;
@@ -103,6 +105,7 @@ bool split_input(const char* const buffer, uint32_t len, token_vec_t* const toke
 		}
 		else if (c == '.' && token_vec->len == 0 && i + 1 < len && isalpha((unsigned char)buffer[i + 1]))
 		{
+			/* Only keep leading .cmd whole; non-leading '.' (db.table.col) splits as its own operator token. */
 			i++;
 			while (i < len && (isalnum((unsigned char)buffer[i]) || buffer[i] == '_'))
 			{
@@ -216,6 +219,7 @@ bool identify_valid_literals(token_t* const token)
 		if (token->len >= 2 && token->token[0] == '0' &&
 			(token->token[1] == 'x' || token->token[1] == 'X'))
 		{
+			/* Blobs store whole bytes, so require 0x plus an even count of hex digits. */
 			bool valid = (token->len >= 4) && (((token->len - 2) % 2) == 0);
 			if (valid)
 			{
@@ -265,6 +269,7 @@ bool identify_valid_literals(token_t* const token)
 		{
 			if (dots == 0)
 			{
+				/* Pre-check against INT64_MAX; leave description unset for Stage 3 error_analyzer(). */
 				uint64_t val = 0;
 				bool overflow = false;
 				for (uint32_t i = 0; i < token->len; i++)
@@ -299,6 +304,7 @@ bool identify_valid_literals(token_t* const token)
 					int_digits++;
 					i++;
 				}
+				/* Reject > 308 non-leading-zero integer digits (exceeds IEEE-754 double DBL_MAX). */
 				if (int_digits > 308)
 				{
 					token->type = token_error;
@@ -457,6 +463,7 @@ void error_analyzer(token_t* const token)
 			}
 		}
 
+		/* Syntactically valid digits already flagged token_error by Stage 2 must be numeric overflows. */
 		token->description = syntactically_valid ? token_err_number_overflow : token_err_invalid_number;
 		return;
 	}
@@ -567,6 +574,7 @@ bool token_vec_push_back(token_vec_t* const token_vec, token_t* const token)
 
 	if (token_vec->len == token_vec->cap)
 	{
+		/* Overflow-safe 1.5x growth (cap + cap/2) using a temp pointer to preserve the old buffer on failure. */
 		uint32_t new_cap = 64;
 		if (token_vec->cap > 0)
 		{
@@ -594,6 +602,7 @@ void token_vec_reset(token_vec_t* const token_vec)
 	if (!token_vec) return;
 	token_vec->len = 0;
 
+	/* Keep hot buffers <= 4096 tokens (64 KB); shrink oversized spikes back to 64. */
 	constexpr uint32_t max_retain = 4096U;
 	constexpr uint32_t reset_cap = 64U;
 	if (token_vec->cap > max_retain)

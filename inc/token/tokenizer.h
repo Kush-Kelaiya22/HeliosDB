@@ -20,6 +20,8 @@ extern "C" {
 
 	/**
 	 * @brief   High-level token category produced by the tokenizer.
+	 * @note    uint16_t keeps token_t at 16 bytes (4 per 64B cache line);
+	 *          token_type_none = 0 prevents unanalyzed tokens from matching token_command.
 	 */
 	typedef enum : uint16_t
 	{
@@ -176,7 +178,7 @@ extern "C" {
 	 */
 	typedef struct
 	{
-		char* token;
+		char* token; /* Non-null-terminated view into the caller's input buffer. */
 		uint32_t len;
 		token_type_t type;
 		token_desc_t description;

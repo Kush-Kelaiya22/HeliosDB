@@ -10,6 +10,7 @@
 #include <token/commands.h>
 #include <ctype.h>
 
+/* All entries are lowercase with compile-time lengths for ASCII tolower() matching. */
 #define KW_ENTRY(str, t, d) { (str), (uint32_t)(sizeof(str) - 1), (t), (d) }
 
 static const keyword_entry_t keywords[] = {
