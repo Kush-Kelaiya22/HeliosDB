@@ -1,0 +1,47 @@
+name: Auto-close linked issues on PR merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - '**'
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  close-linked-issues:
+    # Run only when merged into a non-main branch (e.g. a parent issue branch)
+    if: github.event.pull_request.merged == true && github.base_ref != 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close linked issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.pull_request.body || '';
+            const branch = context.payload.pull_request.head.ref || '';
+
+            // Match keywords like "Closes #12", "Fixes #12", "Resolves #12" in the PR body
+            const keywordMatches = [...body.matchAll(/(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)\s+#(\d+)/gi)]
+              .map(m => Number(m[1]));
+
+            // Match the leading issue number from GitHub's "Create a branch" tool (e.g., "5-buffer-pool")
+            const branchMatch = branch.match(/^(\d+)-/);
+
+            const issueNumbers = new Set(keywordMatches);
+            if (branchMatch) {
+              issueNumbers.add(Number(branchMatch[1]));
+            }
+
+            for (const issue_number of issueNumbers) {
+              console.log(`Closing issue #${issue_number}...`);
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number,
+                state: 'closed',
+                state_reason: 'completed'
+              });
+            }
