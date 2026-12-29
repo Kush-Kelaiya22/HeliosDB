@@ -8,10 +8,12 @@
  */
 
 #include <token/tokenizer.h>
+#include <token/commands.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
 
-bool split_input(const char* buffer, uint32_t len, token_vec_t* const token_vec)
+bool split_input(const char* const buffer, uint32_t len, token_vec_t* const token_vec)
 {
 	if (!token_vec) return false;
 	if (!buffer || len == 0) return false;
@@ -32,20 +34,57 @@ bool split_input(const char* buffer, uint32_t len, token_vec_t* const token_vec)
 		if (c == '\'' || c == '"')
 		{
 			char quote = (char)c;
+			bool closed = false;
 			i++;
 			while (i < len)
 			{
-				if (buffer[i] == '\\' && i + 1 < len)
+				if (buffer[i] == '\\')
 				{
+					if (i + 1 >= len)
+					{
+						token_t err_tok = {
+							.token = (char*)(buffer + i),
+							.len = 1,
+							.type = token_error,
+							.description = token_err_dangling_escape
+						};
+						token_vec_push_back(token_vec, &err_tok);
+						return false;
+					}
+					char esc = buffer[i + 1];
+					if (esc != '\\' && esc != '\'' && esc != '"' &&
+						esc != 'n' && esc != 't' && esc != 'r' && esc != '0')
+					{
+						token_t err_tok = {
+							.token = (char*)(buffer + i),
+							.len = 2,
+							.type = token_error,
+							.description = token_err_invalid_escape
+						};
+						token_vec_push_back(token_vec, &err_tok);
+						return false;
+					}
 					i += 2;
 					continue;
 				}
 				if (buffer[i] == quote)
 				{
+					closed = true;
 					i++;
 					break;
 				}
 				i++;
+			}
+			if (!closed)
+			{
+				token_t err_tok = {
+					.token = (char*)(buffer + start),
+					.len = i - start,
+					.type = token_error,
+					.description = token_err_unterminated_text
+				};
+				token_vec_push_back(token_vec, &err_tok);
+				return false;
 			}
 		}
 		else if (isdigit(c))
@@ -57,6 +96,14 @@ bool split_input(const char* buffer, uint32_t len, token_vec_t* const token_vec)
 		}
 		else if (isalpha(c) || c == '_')
 		{
+			while (i < len && (isalnum((unsigned char)buffer[i]) || buffer[i] == '_'))
+			{
+				i++;
+			}
+		}
+		else if (c == '.' && token_vec->len == 0 && i + 1 < len && isalpha((unsigned char)buffer[i + 1]))
+		{
+			i++;
 			while (i < len && (isalnum((unsigned char)buffer[i]) || buffer[i] == '_'))
 			{
 				i++;
@@ -75,13 +122,12 @@ bool split_input(const char* buffer, uint32_t len, token_vec_t* const token_vec)
 		token_t tok = {
 			.token = (char*)(buffer + start),
 			.len = i - start,
-			.type = 0,
+			.type = token_type_none,
 			.description = token_desc_none
 		};
 
 		if (!token_vec_push_back(token_vec, &tok))
 		{
-			free_token_vec(token_vec);
 			return false;
 		}
 	}
@@ -89,27 +135,293 @@ bool split_input(const char* buffer, uint32_t len, token_vec_t* const token_vec)
 	return true;
 }
 
-void token_type_analyzer(token_t* const token)
+void split_input_error(const char* buffer, uint32_t len, const token_vec_t* const token_vec)
 {
+	if (!buffer || len == 0)
+	{
+		fprintf(stderr, "Split error: empty or null input buffer\n");
+		return;
+	}
+	if (!token_vec)
+	{
+		fprintf(stderr, "Split error: null token vector\n");
+		return;
+	}
+	if (token_vec->tokens && token_vec->len > 0 &&
+		token_vec->tokens[token_vec->len - 1].type == token_error)
+	{
+		const token_t* err = &token_vec->tokens[token_vec->len - 1];
+		const char* msg = "unknown split error";
+		switch (err->description)
+		{
+			case token_err_unterminated_text:
+				msg = "unterminated string literal";
+				break;
+			case token_err_invalid_escape:
+				msg = "invalid escape sequence";
+				break;
+			case token_err_dangling_escape:
+				msg = "dangling escape at end of input";
+				break;
+			default:
+				break;
+		}
+
+		uint32_t col = 1;
+		if (err->token >= buffer && err->token <= buffer + len)
+		{
+			col = (uint32_t)(err->token - buffer) + 1;
+		}
+
+		fprintf(stderr, "Split error at col %u: %s\n  %.*s\n  ", col, msg, (int)len, buffer);
+		for (uint32_t s = 1; s < col; s++)
+		{
+			fputc(' ', stderr);
+		}
+		fputc('^', stderr);
+		for (uint32_t t = 1; t < err->len; t++)
+		{
+			fputc('~', stderr);
+		}
+		fputc('\n', stderr);
+		return;
+	}
+
+	fprintf(stderr, "Split error: token vector allocation failed (OOM or capacity overflow)\n");
 }
 
-void token_desc_analyzer(token_t* const token)
+bool identify_valid_literals(token_t* const token)
 {
+	if (!token || !token->token || token->len == 0) return false;
+
+	unsigned char c = (unsigned char)token->token[0];
+
+	if (c == '\'' || c == '"')
+	{
+		if (token->len >= 2 && token->token[token->len - 1] == token->token[0])
+		{
+			token->type = token_literal;
+			token->description = token_lit_text;
+		}
+		else
+		{
+			token->type = token_error;
+			token->description = token_desc_none;
+		}
+		return true;
+	}
+
+	if (isdigit(c))
+	{
+		if (token->len >= 2 && token->token[0] == '0' &&
+			(token->token[1] == 'x' || token->token[1] == 'X'))
+		{
+			bool valid = (token->len >= 4) && (((token->len - 2) % 2) == 0);
+			if (valid)
+			{
+				for (uint32_t i = 2; i < token->len; i++)
+				{
+					if (!isxdigit((unsigned char)token->token[i]))
+					{
+						valid = false;
+						break;
+					}
+				}
+			}
+			if (valid)
+			{
+				token->type = token_literal;
+				token->description = token_lit_blob;
+			}
+			else
+			{
+				token->type = token_error;
+				token->description = token_desc_none;
+			}
+			return true;
+		}
+
+		bool valid = true;
+		uint32_t dots = 0;
+		for (uint32_t i = 0; i < token->len; i++)
+		{
+			if (token->token[i] == '.')
+			{
+				dots++;
+				if (dots > 1 || i + 1 == token->len)
+				{
+					valid = false;
+					break;
+				}
+			}
+			else if (!isdigit((unsigned char)token->token[i]))
+			{
+				valid = false;
+				break;
+			}
+		}
+
+		if (valid)
+		{
+			if (dots == 0)
+			{
+				uint64_t val = 0;
+				bool overflow = false;
+				for (uint32_t i = 0; i < token->len; i++)
+				{
+					uint64_t digit = (uint64_t)(token->token[i] - '0');
+					if (val > ((uint64_t)INT64_MAX - digit) / 10)
+					{
+						overflow = true;
+						break;
+					}
+					val = val * 10 + digit;
+				}
+				if (overflow)
+				{
+					token->type = token_error;
+					token->description = token_desc_none;
+					return true;
+				}
+				token->type = token_literal;
+				token->description = token_lit_int;
+			}
+			else
+			{
+				uint32_t i = 0;
+				while (i < token->len && token->token[i] == '0')
+				{
+					i++;
+				}
+				uint32_t int_digits = 0;
+				while (i < token->len && token->token[i] != '.')
+				{
+					int_digits++;
+					i++;
+				}
+				if (int_digits > 308)
+				{
+					token->type = token_error;
+					token->description = token_desc_none;
+					return true;
+				}
+				token->type = token_literal;
+				token->description = token_lit_float;
+			}
+		}
+		else
+		{
+			token->type = token_error;
+			token->description = token_desc_none;
+		}
+		return true;
+	}
+
+	return false;
 }
 
-void token_err_analyzer(token_t* const token)
+void token_analyzer(token_t* const token)
+{
+	if (!token) return;
+	if (!token->token || token->len == 0)
+	{
+		token->type = token_error;
+		token->description = token_desc_none;
+		return;
+	}
+
+	unsigned char c = (unsigned char)token->token[0];
+
+	if (c == '.' && token->len > 1)
+	{
+		const keyword_entry_t* kw = lookup_keyword(token->token, token->len);
+		if (kw)
+		{
+			token->type = kw->type;
+			token->description = kw->desc;
+		}
+		else
+		{
+			token->type = token_error;
+			token->description = token_desc_none;
+		}
+		return;
+	}
+
+	if (identify_valid_literals(token)) return;
+
+	if (isalpha(c) || c == '_')
+	{
+		const keyword_entry_t* kw = lookup_keyword(token->token, token->len);
+		if (kw)
+		{
+			token->type = kw->type;
+			token->description = kw->desc;
+		}
+		else
+		{
+			token->type = token_identity;
+			token->description = token_desc_none;
+		}
+		return;
+	}
+
+	if (token->len == 2 && token->token[1] == '=')
+	{
+		switch (c)
+		{
+			case '=': token->type = token_opr; token->description = token_opr_eq;  return;
+			case '!': token->type = token_opr; token->description = token_opr_neq; return;
+			case '<': token->type = token_opr; token->description = token_opr_lte; return;
+			case '>': token->type = token_opr; token->description = token_opr_gte; return;
+			default:  break;
+		}
+	}
+
+	if (token->len == 1)
+	{
+		switch (c)
+		{
+			case '=': token->type = token_opr;  token->description = token_opr_eq;         return;
+			case '<': token->type = token_opr;  token->description = token_opr_lt;         return;
+			case '>': token->type = token_opr;  token->description = token_opr_gt;         return;
+			case '+': token->type = token_opr;  token->description = token_opr_add;        return;
+			case '-': token->type = token_opr;  token->description = token_opr_sub;        return;
+			case '*': token->type = token_opr;  token->description = token_opr_mul;        return;
+			case '/': token->type = token_opr;  token->description = token_opr_div;        return;
+			case '%': token->type = token_opr;  token->description = token_opr_mod;        return;
+			case '.': token->type = token_opr;  token->description = token_opr_dot;        return;
+			case ',': token->type = token_punc; token->description = token_punc_comma;     return;
+			case ';': token->type = token_punc; token->description = token_punc_semicolon; return;
+			case '(': token->type = token_punc; token->description = token_punc_lparen;    return;
+			case ')': token->type = token_punc; token->description = token_punc_rparen;    return;
+			case '[': token->type = token_punc; token->description = token_punc_lbracket;  return;
+			case ']': token->type = token_punc; token->description = token_punc_rbracket;  return;
+			default:  break;
+		}
+	}
+
+	token->type = token_error;
+	token->description = token_desc_none;
+}
+
+void error_analyzer(token_t* const token)
 {
 }
 
 bool tokenize(const char* const buffer, uint32_t len, token_vec_t* const token_vec)
 {
-	if (!split_input(buffer, len, token_vec)) return false;
+	if (!split_input(buffer, len, token_vec))
+	{
+		split_input_error(buffer, len, token_vec);
+		token_vec_reset(token_vec);
+		return false;
+	}
 
 	for (uint32_t i = 0; i < token_vec->len; i++)
 	{
-		token_type_analyzer(&token_vec->tokens[i]);
-		token_desc_analyzer(&token_vec->tokens[i]);
-		token_err_analyzer(&token_vec->tokens[i]);
+		token_analyzer(&token_vec->tokens[i]);
+		error_analyzer(&token_vec->tokens[i]);
 	}
 
 	return true;
@@ -148,8 +460,14 @@ bool token_vec_push_back(token_vec_t* const token_vec, token_t* const token)
 
 	if (token_vec->len == token_vec->cap)
 	{
-		if (token_vec->cap > UINT32_MAX / 2) return false;
-		uint32_t new_cap = token_vec->cap ? token_vec->cap * 2 : 64;
+		uint32_t new_cap = 64;
+		if (token_vec->cap > 0)
+		{
+			uint32_t grow = token_vec->cap >> 1;
+			if (grow == 0) grow = 1;
+			if (token_vec->cap > UINT32_MAX - grow) return false;
+			new_cap = token_vec->cap + grow;
+		}
 		if ((size_t)new_cap > SIZE_MAX / sizeof(token_t)) return false;
 
 		token_t* mem = realloc(token_vec->tokens, sizeof(token_t) * (size_t)new_cap);
@@ -162,6 +480,24 @@ bool token_vec_push_back(token_vec_t* const token_vec, token_t* const token)
 	token_vec->tokens[token_vec->len] = *token;
 	token_vec->len++;
 	return true;
+}
+
+void token_vec_reset(token_vec_t* const token_vec)
+{
+	if (!token_vec) return;
+	token_vec->len = 0;
+
+	constexpr uint32_t max_retain = 4096U;
+	constexpr uint32_t reset_cap = 64U;
+	if (token_vec->cap > max_retain)
+	{
+		token_t* mem = realloc(token_vec->tokens, sizeof(token_t) * (size_t)reset_cap);
+		if (mem)
+		{
+			token_vec->tokens = mem;
+			token_vec->cap = reset_cap;
+		}
+	}
 }
 
 void free_token_vec(token_vec_t* const token_vec)
