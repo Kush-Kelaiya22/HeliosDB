@@ -659,25 +659,25 @@ static int test_decimals_and_literals(void)
         { "0x0A1B",           token_literal, token_lit_blob },
         { "0XdeadBEEF",       token_literal, token_lit_blob },
 
-        { "9223372036854775808",           token_error, token_desc_none },
-        { "99999999999999999999999999999", token_error, token_desc_none },
+        { "9223372036854775808",           token_error, token_err_number_overflow },
+        { "99999999999999999999999999999", token_error, token_err_number_overflow },
 
-        { "1.2.3",            token_error,   token_desc_none },
-        { "0..1",             token_error,   token_desc_none },
-        { "5.",               token_error,   token_desc_none },
-        { "0.",               token_error,   token_desc_none },
-        { "12.34a",           token_error,   token_desc_none },
-        { "1e5",              token_error,   token_desc_none },
-        { "99_00",            token_error,   token_desc_none },
-        { "00abc",            token_error,   token_desc_none },
+        { "1.2.3",            token_error,   token_err_invalid_number },
+        { "0..1",             token_error,   token_err_invalid_number },
+        { "5.",               token_error,   token_err_invalid_number },
+        { "0.",               token_error,   token_err_invalid_number },
+        { "12.34a",           token_error,   token_err_invalid_number },
+        { "1e5",              token_error,   token_err_invalid_number },
+        { "99_00",            token_error,   token_err_invalid_number },
+        { "00abc",            token_error,   token_err_invalid_number },
 
-        { "0x",               token_error,   token_desc_none },
-        { "0X",               token_error,   token_desc_none },
-        { "0xF",              token_error,   token_desc_none },
-        { "0xABC",            token_error,   token_desc_none },
-        { "0x1G",             token_error,   token_desc_none },
-        { "0x12.34",          token_error,   token_desc_none },
-        { "0xZZ",             token_error,   token_desc_none }
+        { "0x",               token_error,   token_err_invalid_blob },
+        { "0X",               token_error,   token_err_invalid_blob },
+        { "0xF",              token_error,   token_err_invalid_blob },
+        { "0xABC",            token_error,   token_err_invalid_blob },
+        { "0x1G",             token_error,   token_err_invalid_blob },
+        { "0x12.34",          token_error,   token_err_invalid_blob },
+        { "0xZZ",             token_error,   token_err_invalid_blob }
     };
 
     printf("--- decimals / literals / overflow ---\n");
@@ -691,6 +691,7 @@ static int test_decimals_and_literals(void)
             .description = token_desc_none
         };
         token_analyzer(&tok);
+        error_analyzer(&tok);
         printf("  %-30s -> %-13s / %s\n", lit_cases[i].raw, lit_type_name(tok.type), lit_desc_name(tok.description));
         EXPECT(tok.type == lit_cases[i].type);
         EXPECT(tok.description == lit_cases[i].desc);
@@ -709,9 +710,10 @@ static int test_decimals_and_literals(void)
         .description = token_desc_none
     };
     token_analyzer(&huge_tok);
+    error_analyzer(&huge_tok);
     printf("  %-30s -> %-13s / %s\n", "1<309 zeros>.5", lit_type_name(huge_tok.type), lit_desc_name(huge_tok.description));
     EXPECT(huge_tok.type == token_error);
-    EXPECT(huge_tok.description == token_desc_none);
+    EXPECT(huge_tok.description == token_err_number_overflow);
 
     token_vec_t vec = { 0 };
     EXPECT(token_vec_init(&vec, 64));
@@ -756,12 +758,22 @@ static int test_decimals_and_literals(void)
 
     token_vec_reset(&vec);
     const char* bad_lits = "SELECT 1.2.3, 5., 0xF, 0xZZ FROM t;";
-    EXPECT(tokenize(bad_lits, (uint32_t)strlen(bad_lits), &vec));
+    uint32_t bad_lits_len = (uint32_t)strlen(bad_lits);
+    EXPECT(split_input(bad_lits, bad_lits_len, &vec));
     EXPECT(vec.len == 11);
-    EXPECT(vec.tokens[1].type == token_error && vec.tokens[1].description == token_desc_none);
-    EXPECT(vec.tokens[3].type == token_error && vec.tokens[3].description == token_desc_none);
-    EXPECT(vec.tokens[5].type == token_error && vec.tokens[5].description == token_desc_none);
-    EXPECT(vec.tokens[7].type == token_error && vec.tokens[7].description == token_desc_none);
+    for (uint32_t i = 0; i < vec.len; i++)
+    {
+        token_analyzer(&vec.tokens[i]);
+        error_analyzer(&vec.tokens[i]);
+    }
+    EXPECT(vec.tokens[1].type == token_error && vec.tokens[1].description == token_err_invalid_number);
+    EXPECT(vec.tokens[3].type == token_error && vec.tokens[3].description == token_err_invalid_number);
+    EXPECT(vec.tokens[5].type == token_error && vec.tokens[5].description == token_err_invalid_blob);
+    EXPECT(vec.tokens[7].type == token_error && vec.tokens[7].description == token_err_invalid_blob);
+
+    token_vec_reset(&vec);
+    EXPECT(!tokenize(bad_lits, bad_lits_len, &vec));
+    EXPECT(vec.len == 0);
 
     token_vec_reset(&vec);
     const char* q_err1 = "SELECT 'unclosed;";
@@ -771,6 +783,87 @@ static int test_decimals_and_literals(void)
     const char* q_err2 = "SELECT 'bad\\q';";
     EXPECT(!tokenize(q_err2, (uint32_t)strlen(q_err2), &vec));
     EXPECT(vec.len == 0);
+
+    free_token_vec(&vec);
+    return PASS;
+}
+
+static int test_error_analyzer(void)
+{
+    const expect_tok_t err_cases[] = {
+        { ".unknown",            token_error, token_err_cmd_inv },
+        { "'unclosed",           token_error, token_err_unterminated_text },
+        { "\"unclosed",          token_error, token_err_unterminated_text },
+        { "1.2.3",               token_error, token_err_invalid_number },
+        { "5.",                  token_error, token_err_invalid_number },
+        { "12abc",               token_error, token_err_invalid_number },
+        { "9223372036854775808", token_error, token_err_number_overflow },
+        { "0x",                  token_error, token_err_invalid_blob },
+        { "0xF",                 token_error, token_err_invalid_blob },
+        { "0xZZ",                token_error, token_err_invalid_blob },
+        { "@",                   token_error, token_err_invalid_char },
+        { "!",                   token_error, token_err_invalid_char },
+        { "\x01",                token_error, token_err_invalid_char }
+    };
+    constexpr uint32_t err_count = (uint32_t)(sizeof(err_cases) / sizeof(err_cases[0]));
+
+    for (uint32_t i = 0; i < err_count; i++)
+    {
+        token_t tok = {
+            .token = (char*)err_cases[i].raw,
+            .len = (uint32_t)strlen(err_cases[i].raw),
+            .type = token_type_none,
+            .description = token_desc_none
+        };
+        token_analyzer(&tok);
+        EXPECT(tok.type == token_error);
+        EXPECT(tok.description == token_desc_none);
+        error_analyzer(&tok);
+        EXPECT(tok.type == err_cases[i].type);
+        EXPECT(tok.description == err_cases[i].desc);
+    }
+
+    char huge_float[314];
+    huge_float[0] = '1';
+    memset(huge_float + 1, '0', 309);
+    huge_float[310] = '.';
+    huge_float[311] = '5';
+    huge_float[312] = '\0';
+    token_t huge_tok = { .token = huge_float, .len = 312, .type = token_type_none, .description = token_desc_none };
+    token_analyzer(&huge_tok);
+    error_analyzer(&huge_tok);
+    EXPECT(huge_tok.type == token_error);
+    EXPECT(huge_tok.description == token_err_number_overflow);
+
+    token_t empty = { .token = nullptr, .len = 0, .type = token_type_none, .description = token_desc_none };
+    token_analyzer(&empty);
+    error_analyzer(&empty);
+    EXPECT(empty.type == token_error);
+    EXPECT(empty.description == token_err_empty_token);
+    display_token_error(nullptr, 0, &empty);
+
+    token_t valid = { .token = (char*)"SELECT", .len = 6, .type = token_type_none, .description = token_desc_none };
+    token_analyzer(&valid);
+    error_analyzer(&valid);
+    EXPECT(valid.type == token_query);
+    EXPECT(valid.description == token_query_select);
+
+    error_analyzer(nullptr);
+    display_token_error(nullptr, 0, nullptr);
+
+    token_vec_t vec = { 0 };
+    EXPECT(token_vec_init(&vec, 64));
+    uint32_t saved_cap = vec.cap;
+
+    const char* bad_query = "SELECT 1.2.3, 5., 0xF, 9223372036854775808, @ FROM t;";
+    EXPECT(!tokenize(bad_query, (uint32_t)strlen(bad_query), &vec));
+    EXPECT(vec.len == 0);
+    EXPECT(vec.cap == saved_cap);
+
+    const char* bad_cmd = ".unknown_cmd;";
+    EXPECT(!tokenize(bad_cmd, (uint32_t)strlen(bad_cmd), &vec));
+    EXPECT(vec.len == 0);
+    EXPECT(vec.cap == saved_cap);
 
     free_token_vec(&vec);
     return PASS;
@@ -796,6 +889,7 @@ int main(void)
     RUN_TEST(test_split_errors_and_overflow);
     RUN_TEST(test_token_analyzer);
     RUN_TEST(test_decimals_and_literals);
+    RUN_TEST(test_error_analyzer);
     RUN_TEST(test_invalid_args);
     return PASS;
 }

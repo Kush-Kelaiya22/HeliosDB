@@ -229,11 +229,19 @@ extern "C" {
 	void error_analyzer(token_t* const token);
 
 	/**
+	 * @brief     Prints diagnostic details and caret location for a lexical token error.
+	 * @param[in] buffer Input buffer containing the token slice (may be NULL).
+	 * @param[in] len    Length of the input buffer in bytes.
+	 * @param[in] token  Token to report (no-op if NULL or not token_error).
+	 */
+	void display_token_error(const char* buffer, uint32_t len, const token_t* const token);
+
+	/**
 	 * @brief         Runs the full tokenization pipeline over an input buffer.
 	 * @param[in]     buffer    Pointer to the input buffer to tokenize.
 	 * @param[in]     len       Length of the input buffer in bytes.
 	 * @param[in,out] token_vec Destination token vector to populate.
-	 * @return        true on success, false if splitting fails.
+	 * @return        true on success, false if splitting fails or any token has a lexical error.
 	 */
 	bool tokenize(const char* const buffer, uint32_t len, token_vec_t* const token_vec);
 
