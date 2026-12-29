@@ -57,7 +57,7 @@ Add `--tokens` to see the tokens too. Without `-c`, the tool opens a prompt, whe
 CREATE DATABASE shop;
 USE shop;
 CREATE TABLE users (id INT, name TEXT);
-INSERT INTO users (id, name) VALUES (1, 'Sam'), (2, 'Ana');
+INSERT INTO users (id, name) VALUES (1, 'Alice'), (2, 'Bob');
 SELECT id, name FROM users WHERE id > 1 AND name != 'Ana' ORDER BY id DESC;
 SHOW DATABASES;
 SHOW TABLES;
