@@ -80,6 +80,11 @@ void test_commands() {
 	accepts("CREATE TABLE t(text TEXT)", "CREATE TABLE t\n  columns:  text TEXT");
 	accepts("INSERT INTO t(a,b)VALUES(1,'x'),(-2,NULL);",
 	        "INSERT INTO t\n  columns:  a, b\n  row:      1, 'x'\n  row:      -2, NULL");
+	accepts("DELETE FROM t;", "DELETE FROM t");
+	accepts("DELETE FROM t WHERE id = 3 AND a IS NULL", "DELETE FROM t\n  where:    ((id = 3) AND (a IS NULL))");
+	accepts("UPDATE t SET a = 1;", "UPDATE t\n  set:      a = 1");
+	accepts("UPDATE t SET a = a + 1, b = 'x' WHERE id = 3",
+	        "UPDATE t\n  set:      a = (a + 1), b = 'x'\n  where:    (id = 3)");
 	accepts("SELECT*FROM t;", "SELECT FROM t\n  columns:  *");
 	accepts("SELECT(a+b)*(c-d),u.x FROM t WHERE a>=21 ORDER BY t.a DESC,b;",
 	        "SELECT FROM t\n  columns:  ((a + b) * (c - d)), u.x\n  where:    (a >= 21)\n  order by: t.a DESC, b ASC");
@@ -114,6 +119,9 @@ void test_data() {
 
 void test_syntax_errors() {
 	rejects("FROB x;", 0, "unknown command 'FROB'");
+	rejects("DELETE t", 7, "expected FROM");
+	rejects("UPDATE t a = 1", 9, "expected SET");
+	rejects("UPDATE t SET a > 1", 15, "expected '='");
 	rejects("SELECT FROM t", 7, "expected a value or a column, but found 'FROM'");
 	rejects("SELECT a", 8, "expected FROM, but the command ended");
 	rejects("SELECT * t", 9, "expected FROM");
@@ -149,6 +157,9 @@ void test_verification() {
 	rejects("INSERT INTO t(a, b) VALUES(1)", 26, "1 value(s), but 2");
 	rejects("INSERT INTO t VALUES(1, 2), (3)", 28, "1 value(s), but 2");
 	rejects("INSERT INTO t VALUES(bob)", 21, "'bob' is a name");
+	rejects("DELETE FROM t WHERE 'x' + 1 = 2", 20, "arithmetic needs numbers");
+	rejects("UPDATE t SET a = 1, A = 2", 20, "listed twice");
+	rejects("UPDATE t SET a = 'x' + 1", 17, "arithmetic needs numbers");
 	rejects("SELECT a + 'x' FROM t", 11, "arithmetic needs numbers");
 	rejects("SELECT * FROM t WHERE -true = a", 23, "arithmetic needs numbers");
 }

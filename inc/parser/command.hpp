@@ -34,9 +34,9 @@ namespace helios{
     struct Expr;
     using ExprPtr = std::unique_ptr<Expr>;
 
-    struct Unary{
-        UnaryOp op;
-        ExprPtr operant;
+    struct Unary {
+	    UnaryOp op;
+	    ExprPtr operand;
     };
 
     struct Binary{
@@ -88,6 +88,20 @@ namespace helios{
         std::vector<InsertColumn> columns;  ///< Empty if the command names none.
         std::vector<InsertRow> rows;
     };
+    struct Delete {
+	    std::string table;
+	    ExprPtr where;                      ///< Null if there is no WHERE.
+    };
+    struct Assignment {
+        std::string name;
+        ExprPtr value;
+        std::size_t offset;
+    };
+    struct Update {
+        std::string table;
+        std::vector<Assignment> assignments;
+        ExprPtr where;                      ///< Null if there is no WHERE.
+    };
     struct Select {
         std::vector<ExprPtr> projection;    ///< Empty means SELECT *.
         std::string table;
@@ -95,6 +109,6 @@ namespace helios{
         std::vector<OrderKey> order_by;
     };
 
-    using Command = std::variant<Exit, Help, UseDatabase, ShowDatabases, ShowTables, DescribeTable, CreateDatabase, CreateTable, Insert, Select>;
+    using Command = std::variant<Exit, Help, UseDatabase, ShowDatabases, ShowTables, DescribeTable, CreateDatabase, CreateTable, Insert, Select, Delete, Update>;
 
 }; // namespace helios

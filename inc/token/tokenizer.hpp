@@ -31,7 +31,7 @@ namespace helios{
         Exit, Help,
 
         //Queries
-        Use, Create, Select, Database, Databases, Table, Tables, From, Insert, Into, Values, Show, Desc,
+        Use, Create, Select, Database, Databases, Table, Tables, From, Insert, Into, Values, Show, Desc, Delete, Update, Set,
 
         // Filters
         Where, And, Or, Not, Is,
@@ -55,12 +55,11 @@ namespace helios{
         UnterminatedString, MalformedNumber, UnknownCharacter
     };
 
-    struct Token
-    {
-        std::string_view text;
-        std::size_t offset;
+    struct Token {
+        std::string_view text;  ///< Slice of the input. Valid only while the input is alive.
+        std::size_t offset;     ///< Byte offset of the token in the input.
         TokenType type;
-        TokenType TokenDesc;
+        TokenDesc desc;
     };
     
     /**

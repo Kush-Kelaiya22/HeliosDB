@@ -97,6 +97,18 @@ struct Verifier {
 		return command.where ? check(*command.where, true) : std::nullopt;
 	}
 
+	std::optional<Diagnostic> operator()(const Delete& command) const {
+		return command.where ? check(*command.where, true) : std::nullopt;
+	}
+
+	std::optional<Diagnostic> operator()(const Update& command) const {
+		if (auto problem = find_duplicate(command.assignments)) return problem;
+		for (const Assignment& assignment : command.assignments) {
+			if (auto problem = check(*assignment.value, true)) return problem;
+		}
+		return command.where ? check(*command.where, true) : std::nullopt;
+	}
+
 	template <typename Other>
 	std::optional<Diagnostic> operator()(const Other&) const { return std::nullopt; }
 };

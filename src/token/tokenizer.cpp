@@ -61,6 +61,9 @@ constexpr std::array keywords{
 	Keyword{"TRUE", TokenType::Data, TokenDesc::True},
 	Keyword{"FALSE", TokenType::Data, TokenDesc::False},
 	Keyword{"NULL", TokenType::Data, TokenDesc::Null},
+	Keyword{"DELETE", TokenType::Query, TokenDesc::Delete},
+	Keyword{"UPDATE", TokenType::Query, TokenDesc::Update},
+	Keyword{"SET", TokenType::Query, TokenDesc::Set},
 };
 
 struct Kind {

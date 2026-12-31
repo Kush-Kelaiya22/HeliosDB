@@ -91,6 +91,19 @@ struct CommandPrinter {
 		return out;
 	}
 
+	std::string operator()(const Delete& c) const {
+		std::string out = "DELETE FROM " + c.table;
+		if (c.where) out += "\n  where:    " + to_string(*c.where);
+		return out;
+	}
+
+	std::string operator()(const Update& c) const {
+		std::string out = "UPDATE " + c.table;
+		out += "\n  set:      " + join(c.assignments, [](const Assignment& a) { return a.name + " = " + to_string(*a.value); });
+		if (c.where) out += "\n  where:    " + to_string(*c.where);
+		return out;
+	}
+
 	std::string operator()(const Select& c) const {
 		std::string out = "SELECT FROM " + c.table;
 		out += "\n  columns:  " + (c.projection.empty() ? "*" : join(c.projection));

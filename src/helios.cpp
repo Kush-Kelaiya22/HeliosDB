@@ -43,6 +43,8 @@ constexpr std::string_view command_help =
 	"  USE database;\n"
 	"  SHOW DATABASES;   SHOW TABLES;   DESC table;\n"
 	"  INSERT INTO table [(column, ...)] VALUES (value, ...), ...;\n"
+	"  DELETE FROM table [WHERE condition];\n"
+	"  UPDATE table SET column = value, ... [WHERE condition];\n"
 	"  SELECT * | expression, ... FROM table\n"
 	"         [WHERE condition] [ORDER BY column [ASC | DESC], ...];\n"
 	"  HELP   EXIT\n"

@@ -198,6 +198,8 @@ private:
 			if (accept(TokenDesc::Table)) return create_table();
 			unexpected("DATABASE or TABLE");
 		case TokenDesc::Insert: return insert();
+		case TokenDesc::Delete: return delete_rows();
+		case TokenDesc::Update: return update();
 		case TokenDesc::Select: return select();
 		default: fail("unknown command " + quote(first->text) + ", type HELP to see the commands", first->offset);
 		}
@@ -236,6 +238,26 @@ private:
 			expect(TokenDesc::RightParen, "',' or ')'");
 			command.rows.push_back(std::move(row));
 		});
+		return command;
+	}
+
+	Delete delete_rows() {
+		expect(TokenDesc::From, "FROM");
+		Delete command{name("a table name"), nullptr};
+		if (accept(TokenDesc::Where)) command.where = expression();
+		return command;
+	}
+
+	Update update() {
+		Update command{name("a table name"), {}, nullptr};
+		expect(TokenDesc::Set, "SET");
+		comma_list([&] {
+			std::size_t at = offset();
+			std::string column = name("a column name");
+			expect(TokenDesc::Equal, "'='");
+			command.assignments.push_back({std::move(column), expression(), at});
+		});
+		if (accept(TokenDesc::Where)) command.where = expression();
 		return command;
 	}
 
