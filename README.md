@@ -48,6 +48,10 @@ Implemented as the `helios_tokenizer` static library (`inc/tokenizer/`, `src/tok
   - Classifies `token_error` tokens into `token_err_*` descriptors (`cmd_inv`, `unterminated_text`, `invalid_escape`, `dangling_escape`, `invalid_number`, `number_overflow`, `invalid_blob`, `invalid_char`, `empty_token`).
   - Prints column-accurate `^~~~` caret diagnostics to `stderr` and resets the token vector on failure.
 
+### Stage 2: Storage Engine — DiskTree Node & Header Layout (In Progress)
+- Implemented `512 B` `dt_node_t` (`M = 29`) and `512 B` `bt_header_t` (`alignas(512)`) layouts with deterministic little-endian serialization, Castagnoli **CRC-32C**, and **SHA-256** verification (`inc/storage/disktree.h`, `src/storage/disktree.c`, `tests/test_disktree.c`).
+- Line-by-line checksum implementation guide and mathematical references: [`src/storage/CHECKSUMS.md`](src/storage/CHECKSUMS.md).
+
 ## Project Structure
 ```text
 HeliosDB/
@@ -67,6 +71,7 @@ HeliosDB/
 |   |-- api/CMakeLists.txt
 |   |-- storage/
 |   |   |-- CMakeLists.txt
+|   |   |-- CHECKSUMS.md
 |   |   |-- disktree.c
 |   |   +-- storage.c
 |   +-- tokenizer/

@@ -16,6 +16,10 @@ target_compile_options(helios_warnings INTERFACE
     -Wextra
     -Wpedantic
     -Wshadow
+    -Werror=array-bounds
+    -Werror=array-parameter
+    -Werror=stringop-overflow
+    -Werror=shift-count-overflow
 )
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/lib")
