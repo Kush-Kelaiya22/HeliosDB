@@ -11,3 +11,15 @@ target_link_libraries(test_tokenizer
 )
 
 add_test(NAME tokenizer_tests COMMAND test_tokenizer)
+
+add_executable(test_disktree
+    test_disktree.c
+)
+
+target_link_libraries(test_disktree
+    PRIVATE
+        helios_storage
+        helios_warnings
+)
+
+add_test(NAME disktree_tests COMMAND test_disktree)
