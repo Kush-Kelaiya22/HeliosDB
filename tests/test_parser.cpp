@@ -85,6 +85,8 @@ void test_commands() {
 	accepts("UPDATE t SET a = 1;", "UPDATE t\n  set:      a = 1");
 	accepts("UPDATE t SET a = a + 1, b = 'x' WHERE id = 3",
 	        "UPDATE t\n  set:      a = (a + 1), b = 'x'\n  where:    (id = 3)");
+	accepts("DROP TABLE users;", "DROP TABLE users");
+	accepts("drop database shop;", "DROP DATABASE shop");
 	accepts("SELECT*FROM t;", "SELECT FROM t\n  columns:  *");
 	accepts("SELECT(a+b)*(c-d),u.x FROM t WHERE a>=21 ORDER BY t.a DESC,b;",
 	        "SELECT FROM t\n  columns:  ((a + b) * (c - d)), u.x\n  where:    (a >= 21)\n  order by: t.a DESC, b ASC");
@@ -122,6 +124,9 @@ void test_syntax_errors() {
 	rejects("DELETE t", 7, "expected FROM");
 	rejects("UPDATE t a = 1", 9, "expected SET");
 	rejects("UPDATE t SET a > 1", 15, "expected '='");
+	rejects("DROP users", 5, "expected DATABASE or TABLE");
+	rejects("DROP TABLE", 10, "expected a table name");
+	rejects("DROP TABLE a, b", 12, "the end of the command");
 	rejects("SELECT FROM t", 7, "expected a value or a column, but found 'FROM'");
 	rejects("SELECT a", 8, "expected FROM, but the command ended");
 	rejects("SELECT * t", 9, "expected FROM");

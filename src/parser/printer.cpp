@@ -104,6 +104,9 @@ struct CommandPrinter {
 		return out;
 	}
 
+	std::string operator()(const DropDatabase& c) const { return "DROP DATABASE " + c.database; }
+	std::string operator()(const DropTable& c) const { return "DROP TABLE " + c.table; }
+
 	std::string operator()(const Select& c) const {
 		std::string out = "SELECT FROM " + c.table;
 		out += "\n  columns:  " + (c.projection.empty() ? "*" : join(c.projection));

@@ -31,7 +31,7 @@ namespace helios{
         Exit, Help,
 
         //Queries
-        Use, Create, Select, Database, Databases, Table, Tables, From, Insert, Into, Values, Show, Desc, Delete, Update, Set,
+        Use, Create, Select, Database, Databases, Table, Tables, From, Insert, Into, Values, Show, Desc, Delete, Update, Set, Drop,
 
         // Filters
         Where, And, Or, Not, Is,

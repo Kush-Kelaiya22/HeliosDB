@@ -102,6 +102,8 @@ namespace helios{
         std::vector<Assignment> assignments;
         ExprPtr where;                      ///< Null if there is no WHERE.
     };
+    struct DropDatabase { std::string database; };
+    struct DropTable { std::string table; };
     struct Select {
         std::vector<ExprPtr> projection;    ///< Empty means SELECT *.
         std::string table;
@@ -109,6 +111,6 @@ namespace helios{
         std::vector<OrderKey> order_by;
     };
 
-    using Command = std::variant<Exit, Help, UseDatabase, ShowDatabases, ShowTables, DescribeTable, CreateDatabase, CreateTable, Insert, Select, Delete, Update>;
+    using Command = std::variant<Exit, Help, UseDatabase, ShowDatabases, ShowTables, DescribeTable, CreateDatabase, CreateTable, Insert, Select, Delete, Update, DropTable, DropDatabase>;
 
 }; // namespace helios

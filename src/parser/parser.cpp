@@ -200,6 +200,10 @@ private:
 		case TokenDesc::Insert: return insert();
 		case TokenDesc::Delete: return delete_rows();
 		case TokenDesc::Update: return update();
+		case TokenDesc::Drop:
+			if (accept(TokenDesc::Database)) return DropDatabase{name("a database name")};
+			if (accept(TokenDesc::Table)) return DropTable{name("a table name")};
+			unexpected("DATABASE or TABLE");
 		case TokenDesc::Select: return select();
 		default: fail("unknown command " + quote(first->text) + ", type HELP to see the commands", first->offset);
 		}

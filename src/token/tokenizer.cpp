@@ -64,6 +64,7 @@ constexpr std::array keywords{
 	Keyword{"DELETE", TokenType::Query, TokenDesc::Delete},
 	Keyword{"UPDATE", TokenType::Query, TokenDesc::Update},
 	Keyword{"SET", TokenType::Query, TokenDesc::Set},
+	Keyword{"DROP", TokenType::Query, TokenDesc::Drop},
 };
 
 struct Kind {
