@@ -32,8 +32,8 @@ jobs:
 
             const issueNumbers = new Set();
 
-            // 1. Closing keywords in PR description
-            for (const m of body.matchAll(/\b(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved):?\s+#(\d+)\b/gi)) {
+            // 1. Closing or reference keywords in PR description (skips "Part of #N")
+            for (const m of body.matchAll(/\b(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved|ref|refs):?\s+#(\d+)\b/gi)) {
               issueNumbers.add(Number(m[1]));
             }
 
