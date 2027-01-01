@@ -11,11 +11,9 @@ It is being written twice, once in C and once in C++. The code lives in separate
 
 | Branch | Language | What it holds |
 |---|---|---|
+| [`main`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/main) | - | The final show |
 | [`c`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/c) | C23 | Main branch for the C version |
-| [`1-input-parser`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/1-input-parser) | C23 | Splitting input into tokens |
-| [`4-token-type-analyzer`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/4-token-type-analyzer) | C23 | Working out the type of each token |
 | [`cpp`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/cpp) | C++20 | Main branch for the C++ version |
-| [`6-input-parser-cpp`](https://github.com/Kush-Kelaiya22/HeliosDB/tree/6-input-parser-cpp) | C++20 | Input parser for the C++ version |
 
 ## Status
 
