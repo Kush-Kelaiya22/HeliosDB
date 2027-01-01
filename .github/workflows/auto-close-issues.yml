@@ -1,0 +1,82 @@
+name: Auto-close linked issues on PR merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches-ignore:
+      - 'main'
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  close-linked-issues:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close linked issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const body = pr.body || '';
+            const branch = pr.head.ref || '';
+
+            const issueNumbers = new Set();
+
+            // 1. Match closing keywords in PR description (e.g., "Closes #12", "Fixes: #12")
+            for (const m of body.matchAll(/\b(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved):?\s+#(\d+)\b/gi)) {
+              issueNumbers.add(Number(m[1]));
+            }
+
+            // 2. Match leading issue number in branch name (e.g., "12-buffer-pool" or "cpp/12-buffer-pool")
+            const branchMatch = branch.match(/(?:^|\/)(\d+)-/);
+            if (branchMatch) {
+              issueNumbers.add(Number(branchMatch[1]));
+            }
+
+            // 3. Match issues linked via the PR "Development" sidebar
+            const gql = await github.graphql(`
+              query($owner: String!, $repo: String!, $pr: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $pr) {
+                    closingIssuesReferences(first: 50) {
+                      nodes { number }
+                    }
+                  }
+                }
+              }
+            `, { owner, repo, pr: pr.number });
+
+            for (const node of gql.repository.pullRequest.closingIssuesReferences.nodes) {
+              issueNumbers.add(node.number);
+            }
+
+            for (const issue_number of issueNumbers) {
+              try {
+                const { data: issue } = await github.rest.issues.get({
+                  owner,
+                  repo,
+                  issue_number,
+                });
+
+                // Skip if already closed or if the number belongs to another PR
+                if (issue.state === 'closed' || issue.pull_request) {
+                  continue;
+                }
+
+                await github.rest.issues.update({
+                  owner,
+                  repo,
+                  issue_number,
+                  state: 'closed',
+                  state_reason: 'completed',
+                });
+
+                console.log(`Closed issue #${issue_number} from PR #${pr.number}`);
+              } catch (err) {
+                console.log(`Skipping #${issue_number}: ${err.message}`);
+              }
+            }
