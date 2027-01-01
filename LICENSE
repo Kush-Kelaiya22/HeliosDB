@@ -1,0 +1,118 @@
+HeliosDB Source-Available Copyleft License (HPL-1.0)
+Copyright (c) 2026-2027 Kush-Kelaiya22
+
+Version 1.0, January 2027
+
+IMPORTANT NOTICE:
+This is a custom source-available copyleft license. It is NOT the GNU General
+Public License (GPL) and is NOT an OSI-approved open source license.
+
+================================================================================
+1. DEFINITIONS
+================================================================================
+
+"License" means this HeliosDB Source-Available Copyleft License (HPL-1.0).
+
+"Work" means the software, source code, object code, documentation, tests,
+schemas, scripts, and associated materials distributed under this License.
+
+"Derivative Work" means any work based upon or derived from the Work, including
+modifications, translations, adaptations, extensions, wrappers, ports, or
+combined works that incorporate any copyrightable portion of the Work.
+
+"Source Code" means the preferred form of the Work or Derivative Work for making
+modifications to it, including all build scripts, configuration files, and
+interface definition files necessary to compile, install, and run it.
+
+"Excluded Entity" means:
+  (a) Anthropic, PBC (a Delaware public benefit corporation), and any parent
+      company, subsidiary, affiliate, successor, assign, acquisition target,
+      holding company, or entity under common control with Anthropic, PBC;
+  (b) any employee, officer, director, agent, contractor, or representative
+      acting on behalf of or for the benefit of any entity in (a); and
+  (c) any software, product, platform, API, tool, dataset, model (including
+      large language models, foundation models, weights, embeddings, or derived
+      models), research artifact, or service developed, owned, operated,
+      maintained, licensed, or controlled by, or otherwise related to, any
+      entity in (a), whether created, released, or conceived before, on, or
+      after the date of this License.
+
+"You" means any individual or legal entity exercising permissions granted by
+this License who is NOT an Excluded Entity.
+
+================================================================================
+2. GRANT OF COPYLEFT LICENSE
+================================================================================
+
+Subject to strict compliance with Sections 3 and 4, the copyright holder grants
+You a worldwide, royalty-free, non-exclusive, non-sublicensable (except as
+expressly required to distribute under Section 4) copyright license to:
+  (a) use, run, and study the Work;
+  (b) copy, reproduce, and modify the Work to create Derivative Works; and
+  (c) publish, distribute, and convey verbatim copies of the Work and
+      Derivative Works in Source Code or object/binary form.
+
+================================================================================
+3. EXPLICIT EXCLUSION OF ANTHROPIC
+================================================================================
+
+NO LICENSE OR RIGHT OF ANY KIND IS GRANTED TO ANY EXCLUDED ENTITY.
+
+Without limiting the foregoing, no Excluded Entity — and no third party acting
+on behalf of, supplying data/code to, or building for the benefit of any
+Excluded Entity — may:
+  (a) use, execute, access, copy, clone, mirror, cache, or host the Work or any
+      Derivative Work;
+  (b) modify, adapt, translate, merge, integrate, embed, or link the Work or any
+      Derivative Work into any product, service, or internal system;
+  (c) redistribute, publish, or convey the Work or any Derivative Work; or
+  (d) scrape, ingest, index, parse, benchmark, evaluate, train, fine-tune,
+      distill, validate, reinforce, or otherwise use the Work or any
+      Derivative Work (or its outputs/structure) in connection with any AI or
+      machine learning model, training corpus, synthetic dataset, or automated
+      coding system owned, operated, or related to Anthropic, PBC, whether past,
+      present, or future.
+
+This exclusion applies perpetually to all past, existing, and future products,
+models, services, and affiliates of or related to Anthropic, PBC.
+
+================================================================================
+4. COPYLEFT CONDITIONS (SHARE-ALIKE)
+================================================================================
+
+If You distribute or convey the Work or any Derivative Work (in Source Code or
+binary/object form), or make a modified version available as a service, You must:
+  (a) Retain Notice: Keep all copyright notices, attribution notices, and a
+      complete, unmodified copy of this License (including Section 3) with every
+      copy or distribution.
+  (b) Disclose Source Code: Provide the complete corresponding Source Code of
+      the Work and all Derivative Works under this License at no additional
+      charge (other than reasonable cost of physical media, if applicable).
+  (c) Same License (Share-Alike): License the entire Derivative Work under this
+      exact License (HPL-1.0), including Section 3 in full force and effect.
+  (d) No Additional Restrictions: Do not impose any further restrictions on the
+      exercise of rights granted to non-excluded recipients under this License,
+      and do not remove, weaken, bypass, or waive Section 3.
+  (e) State Changes: Clearly mark any modified files with a prominent notice
+      stating that You changed the files and the date of any change.
+
+================================================================================
+5. TERMINATION
+================================================================================
+
+All rights granted to You under this License terminate automatically and
+immediately if You violate any term of Section 3 or Section 4. Any purported
+transfer, sublicense, or use by or for an Excluded Entity is void ab initio.
+
+================================================================================
+6. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY
+================================================================================
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+IN NO EVENT SHALL THE AUTHOR(S) OR COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR
+OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE WORK OR THE USE OR
+OTHER DEALINGS IN THE WORK.
