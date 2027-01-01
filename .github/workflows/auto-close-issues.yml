@@ -9,6 +9,7 @@ on:
 permissions:
   issues: write
   pull-requests: read
+  contents: write
 
 jobs:
   close-linked-issues:
@@ -78,5 +79,21 @@ jobs:
                 console.log(`Closed issue #${issue_number} from PR #${pr.number}`);
               } catch (err) {
                 console.log(`Skipping #${issue_number}: ${err.message}`);
+              }
+            }
+
+            // Delete merged head branch if it belongs to this repo and is not a base branch
+            const protectedBranches = new Set(['main', 'c', 'cpp', 'c3', 'cp', 'go', 'java', 'python', 'zig']);
+            const isSameRepo = pr.head.repo && pr.head.repo.full_name === `${owner}/${repo}`;
+            if (isSameRepo && branch && !protectedBranches.has(branch)) {
+              try {
+                await github.rest.git.deleteRef({
+                  owner,
+                  repo,
+                  ref: `heads/${branch}`,
+                });
+                console.log(`Deleted merged branch: ${branch}`);
+              } catch (err) {
+                console.log(`Skipping branch delete for ${branch}: ${err.message}`);
               }
             }
