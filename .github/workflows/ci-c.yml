@@ -1,0 +1,51 @@
+name: C23 Build & Tests
+
+on:
+  push:
+    branches-ignore:
+      - 'main'
+      - 'cpp'
+      - 'go'
+      - 'java'
+      - 'python'
+      - 'zig'
+      - 'c3'
+      - 'cp'
+    paths:
+      - 'CMakeLists.txt'
+      - 'inc/**'
+      - 'src/**'
+      - 'tests/**'
+  pull_request:
+    branches-ignore:
+      - 'main'
+      - 'cpp'
+      - 'go'
+      - 'java'
+      - 'python'
+      - 'zig'
+      - 'c3'
+      - 'cp'
+    paths:
+      - 'CMakeLists.txt'
+      - 'inc/**'
+      - 'src/**'
+      - 'tests/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure CMake (GCC C23)
+        run: cmake -B build -DCMAKE_C_COMPILER=gcc
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run CTest
+        run: ctest --test-dir build --output-on-failure
