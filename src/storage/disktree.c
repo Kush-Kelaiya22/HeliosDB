@@ -134,20 +134,181 @@ static void read_node_internal(const uint8_t in_buf[DT_NODE_SIZE], dt_node_t* ou
 
 /* Checksums */
 
+static uint32_t rotr32(uint32_t x, uint32_t n)
+{
+	return (x >> n) | (x << (32u - n));
+}
+
+static uint32_t read_u32_be(const uint8_t* const src)
+{
+	uint32_t data = ((uint32_t)src[0] << 24);
+	data |= ((uint32_t)src[1] << 16);
+	data |= ((uint32_t)src[2] << 8);
+	data |= (uint32_t)src[3];
+	return data;
+}
+
+static void write_u32_be(uint8_t* dst, uint32_t val)
+{
+	dst[0] = (uint8_t)((val >> 24) & 0xffu);
+	dst[1] = (uint8_t)((val >> 16) & 0xffu);
+	dst[2] = (uint8_t)((val >> 8) & 0xffu);
+	dst[3] = (uint8_t)(val & 0xffu);
+}
+
+static void write_u64_be(uint8_t* dst, uint64_t val)
+{
+	dst[0] = (uint8_t)((val >> 56) & 0xffu);
+	dst[1] = (uint8_t)((val >> 48) & 0xffu);
+	dst[2] = (uint8_t)((val >> 40) & 0xffu);
+	dst[3] = (uint8_t)((val >> 32) & 0xffu);
+	dst[4] = (uint8_t)((val >> 24) & 0xffu);
+	dst[5] = (uint8_t)((val >> 16) & 0xffu);
+	dst[6] = (uint8_t)((val >> 8) & 0xffu);
+	dst[7] = (uint8_t)(val & 0xffu);
+}
+
+/* First 32 bits of the fractional parts of the cube roots of the first 64 primes. */
+static const uint32_t sha256_k[64] = {
+	0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
+	0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
+	0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
+	0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
+	0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+	0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
+	0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
+	0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
+};
+
+static void sha256_transform(uint32_t state[8], const uint8_t block[64])
+{
+	/* Message schedule: 16 big-endian input words expanded to 64 words. */
+	uint32_t w[64];
+	for (size_t i = 0; i < 16; i++)
+	{
+		w[i] = read_u32_be(block + (i * 4));
+	}
+	for (size_t i = 16; i < 64; i++)
+	{
+		uint32_t s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >> 3);
+		uint32_t s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >> 10);
+		w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+	}
+
+	uint32_t a = state[0];
+	uint32_t b = state[1];
+	uint32_t c = state[2];
+	uint32_t d = state[3];
+	uint32_t e = state[4];
+	uint32_t f = state[5];
+	uint32_t g = state[6];
+	uint32_t h = state[7];
+
+	/* 64 compression rounds using Choose (ch), Majority (maj), and round constant sha256_k[i]. */
+	for (size_t i = 0; i < 64; i++)
+	{
+		uint32_t s1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+		uint32_t ch = (e & f) ^ ((~e) & g);
+		uint32_t temp1 = h + s1 + ch + sha256_k[i] + w[i];
+		uint32_t s0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+		uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+		uint32_t temp2 = s0 + maj;
+
+		h = g;
+		g = f;
+		f = e;
+		e = d + temp1;
+		d = c;
+		c = b;
+		b = a;
+		a = temp1 + temp2;
+	}
+
+	/* Davies-Meyer feed-forward (mod 2^32) makes compression one-way. */
+	state[0] += a;
+	state[1] += b;
+	state[2] += c;
+	state[3] += d;
+	state[4] += e;
+	state[5] += f;
+	state[6] += g;
+	state[7] += h;
+}
+
 uint32_t dt_crc32c(const uint8_t* data, size_t len)
 {
-	(void)data;
-	(void)len;
-	/* TODO: implement node checksum */
-	return 0;
+	if (!data && len > 0) return 0;
+
+	/* Pre-conditioning ensures leading zero bytes affect the checksum. */
+	uint32_t crc = 0xFFFFFFFFu;
+	for (size_t i = 0; i < len; i++)
+	{
+		crc ^= (uint32_t)data[i];
+		/* LSB-first GF(2) division by reflected Castagnoli polynomial 0x82F63B78u. */
+		for (uint8_t bit = 0; bit < 8; bit++)
+		{
+			if ((crc & 1u) != 0)
+			{
+				crc = (crc >> 1) ^ 0x82F63B78u;
+			}
+			else
+			{
+				crc >>= 1;
+			}
+		}
+	}
+	/* Post-conditioning ensures trailing zero bytes affect the checksum. */
+	return ~crc;
 }
 
 void bt_sha256(const uint8_t* data, size_t len, uint8_t out_hash[32])
 {
-	(void)data;
-	(void)len;
-	/* TODO: implement bucket header checksum */
-	memset(out_hash, 0, 32);
+	if (!out_hash) return;
+	if (!data && len > 0)
+	{
+		memset(out_hash, 0, 32);
+		return;
+	}
+
+	/* Initial hash values: first 32 bits of fractional parts of sqrt(2..19). */
+	uint32_t state[8] = {
+		0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+		0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u
+	};
+
+	/* Compress every full 64-byte block. */
+	size_t offset = 0;
+	while (len - offset >= 64)
+	{
+		sha256_transform(state, data + offset);
+		offset += 64;
+	}
+
+	/* Merkle-Damgard padding: 0x80 bit, zero fill, and 64-bit big-endian bit length.
+	   Remainder < 56 fits in 1 block (64 B); >= 56 spills into 2 blocks (128 B). */
+	uint8_t tail[128];
+	memset(tail, 0, sizeof(tail));
+	size_t rem = len - offset;
+	if (rem > 0)
+	{
+		memcpy(tail, data + offset, rem);
+	}
+	tail[rem] = 0x80u;
+
+	size_t total_pad_len = (rem < 56) ? 64u : 128u;
+	uint64_t bit_len = (uint64_t)len * 8u;
+	write_u64_be(tail + total_pad_len - 8, bit_len);
+
+	sha256_transform(state, tail);
+	if (total_pad_len == 128u)
+	{
+		sha256_transform(state, tail + 64);
+	}
+
+	for (size_t i = 0; i < 8; i++)
+	{
+		write_u32_be(out_hash + (i * 4), state[i]);
+	}
 }
 
 /* Node lifecycle and serialization */
@@ -182,6 +343,7 @@ dt_status_t dt_node_serialize(const dt_node_t* node, uint8_t out_buf[DT_NODE_SIZ
 	if (!dt_is_valid_type(node->type)) return DT_ERR_INVALID_TYPE;
 	if (node->key_count > DT_MAX_KEYS) return DT_ERR_KEY_OVERFLOW;
 
+	/* Zero entire buffer first so unused slots, reserved bytes, and checksum[16..19] are deterministic. */
 	memset(out_buf, 0, DT_NODE_SIZE);
 	write_u64_le(out_buf + 0, node->node_id);
 	write_u64_le(out_buf + 8, node->parent_id);
@@ -207,6 +369,7 @@ dt_status_t dt_node_deserialize(const uint8_t in_buf[DT_NODE_SIZE], dt_node_t* o
 {
 	if (!in_buf || !out_node) return DT_ERR_NULL;
 
+	/* Verify CRC-32C on a zeroed-checksum copy before mutating out_node. */
 	uint32_t stored = read_u32_le(in_buf + 16);
 	uint8_t tmp[DT_NODE_SIZE];
 	memcpy(tmp, in_buf, DT_NODE_SIZE);
@@ -256,6 +419,7 @@ dt_status_t bt_header_serialize(const bt_header_t* hdr, uint8_t out_buf[DT_NODE_
 {
 	if (!hdr || !out_buf) return DT_ERR_NULL;
 
+	/* Zero entire buffer first so unused slots, reserved bytes, and checksum[16..19] are deterministic. */
 	memset(out_buf, 0, DT_NODE_SIZE);
 	write_u64_le(out_buf + 0, hdr->magic);
 	write_u64_le(out_buf + 8, hdr->version);
@@ -265,9 +429,13 @@ dt_status_t bt_header_serialize(const bt_header_t* hdr, uint8_t out_buf[DT_NODE_
 	write_u64_le(out_buf + 40, hdr->entry_count);
 	write_u64_le(out_buf + 48, hdr->node_count);
 	write_u64_le(out_buf + 56, hdr->free_list_head);
-	memset(out_buf + 96, 0, DT_NODE_SIZE - 96);
+	memset(out_buf + 100, 0, DT_NODE_SIZE - 100);
 
+	/* SHA-256 covers 0..511 with bytes 64..99 zeroed; CRC-32C then covers SHA-256 as well. */
 	bt_sha256(out_buf, DT_NODE_SIZE, out_buf + 64);
+
+	uint32_t crc = dt_crc32c(out_buf, DT_NODE_SIZE);
+	write_u32_le(out_buf + 96, crc);
 	return DT_OK;
 }
 
@@ -275,10 +443,14 @@ dt_status_t bt_header_deserialize(const uint8_t in_buf[DT_NODE_SIZE], bt_header_
 {
 	if (!in_buf || !out_hdr) return DT_ERR_NULL;
 
+	/* Verify CRC-32C first (fast reject), then SHA-256, leaving out_hdr untouched on failure. */
+	uint32_t stored_crc = read_u32_le(in_buf + 96);
 	uint8_t tmp[DT_NODE_SIZE];
 	memcpy(tmp, in_buf, DT_NODE_SIZE);
-	memset(tmp + 64, 0, 32);
+	memset(tmp + 96, 0, 4);
+	if (dt_crc32c(tmp, DT_NODE_SIZE) != stored_crc) return DT_ERR_CORRUPT_CHECKSUM;
 
+	memset(tmp + 64, 0, 32);
 	uint8_t actual[32];
 	bt_sha256(tmp, DT_NODE_SIZE, actual);
 	if (memcmp(actual, in_buf + 64, 32) != 0) return DT_ERR_CORRUPT_CHECKSUM;
@@ -298,6 +470,7 @@ dt_status_t bt_header_deserialize(const uint8_t in_buf[DT_NODE_SIZE], bt_header_
 	out_hdr->node_count = read_u64_le(in_buf + 48);
 	out_hdr->free_list_head = read_u64_le(in_buf + 56);
 	memcpy(out_hdr->checksum, in_buf + 64, 32);
+	out_hdr->crc32c = stored_crc;
 
 	return DT_OK;
 }

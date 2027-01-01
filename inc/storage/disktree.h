@@ -104,6 +104,7 @@ extern "C" {
 		uint64_t node_count;
 		uint64_t free_list_head;
 		uint8_t checksum[32];
+		uint32_t crc32c;
 		// to be filled later
 	} bt_header_t;
 
@@ -171,12 +172,13 @@ extern "C" {
 	 * @param[in]  hdr     Source bucket header to serialize.
 	 * @param[out] out_buf Destination 512-byte buffer (zeroed before packing).
 	 * @return     DT_OK on success, or DT_ERR_NULL if hdr or out_buf is NULL.
-	 * @note       Writes SHA-256 digest at bytes 64..95 computed with those bytes zeroed.
+	 * @note       Writes SHA-256 digest at bytes 64..95 (computed with 64..99 zeroed),
+	 *             then CRC-32C at bytes 96..99 (covering SHA-256, with 96..99 zeroed).
 	 */
 	dt_status_t bt_header_serialize(const bt_header_t* hdr, uint8_t out_buf[DT_NODE_SIZE]);
 
 	/**
-	 * @brief      Verifies SHA-256, magic, and version, then unpacks into a bt_header_t.
+	 * @brief      Verifies CRC-32C, SHA-256, magic, and version, then unpacks into a bt_header_t.
 	 * @param[in]  in_buf  Source 512-byte little-endian buffer from offset 0 of bucket_XX.bt.
 	 * @param[out] out_hdr Destination header (unmodified if validation fails).
 	 * @return     DT_OK on success, DT_ERR_NULL, DT_ERR_CORRUPT_CHECKSUM,
