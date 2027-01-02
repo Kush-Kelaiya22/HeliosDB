@@ -287,13 +287,19 @@ private:
 		return command;
 	}
 
+	/** Reads "AS name". Returns an empty text if there is no AS. */
+	std::string alias() {
+		if (!accept(TokenDesc::As)) return "";
+		return name("a name after AS");
+	}
+
 	Select select() {
 		Select command{};
 		if (!accept(TokenDesc::Star)) {
-			comma_list([&] { command.projection.push_back(expression()); });
+			comma_list([&] { command.projection.push_back({expression(), alias()}); });
 		}
 		expect(TokenDesc::From, "FROM");
-		command.table = name("a table name");
+			command.from = {name("a table name"), alias()};
 		if (accept(TokenDesc::Where)) command.where = expression();
 		if (accept(TokenDesc::Order)) {
 			expect(TokenDesc::By, "BY");

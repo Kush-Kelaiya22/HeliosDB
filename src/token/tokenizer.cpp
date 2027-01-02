@@ -68,6 +68,7 @@ constexpr std::array keywords{
 	Keyword{"PRIMARY", TokenType::Query, TokenDesc::Primary},
 	Keyword{"KEY", TokenType::Query, TokenDesc::Key},
 	Keyword{"UNIQUE", TokenType::Query, TokenDesc::Unique},
+	Keyword{"AS", TokenType::Query, TokenDesc::As},
 };
 
 struct Kind {

@@ -107,9 +107,17 @@ namespace helios{
     };
     struct DropDatabase { std::string database; };
     struct DropTable { std::string table; };
-    struct Select {
-        std::vector<ExprPtr> projection;    ///< Empty means SELECT *.
+    struct SelectItem {
+        ExprPtr expr;
+        std::string alias;                  ///< Empty if there is no AS.
+    };
+    struct TableRef {
         std::string table;
+        std::string alias;                  ///< Empty if there is no AS.
+    };
+    struct Select {
+        std::vector<SelectItem> projection; ///< Empty means SELECT *.
+        TableRef from;
         ExprPtr where;                      ///< Null if there is no WHERE.
         std::vector<OrderKey> order_by;
     };

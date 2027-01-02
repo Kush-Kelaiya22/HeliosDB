@@ -78,6 +78,9 @@ std::string to_text(const ColumnDef& column) {
 	return out;
 }
 
+/** " AS name", or nothing if there is no alias. */
+std::string as_text(const std::string& alias) { return alias.empty() ? "" : " AS " + alias; }
+
 struct CommandPrinter {
 	std::string operator()(const Exit&) const { return "EXIT"; }
 	std::string operator()(const Help&) const { return "HELP"; }
@@ -115,8 +118,8 @@ struct CommandPrinter {
 	std::string operator()(const DropTable& c) const { return "DROP TABLE " + c.table; }
 
 	std::string operator()(const Select& c) const {
-		std::string out = "SELECT FROM " + c.table;
-		out += "\n  columns:  " + (c.projection.empty() ? "*" : join(c.projection));
+		std::string out = "SELECT FROM " + c.from.table + as_text(c.from.alias);
+		out += "\n  columns:  " + (c.projection.empty() ? "*" : join(c.projection, [](const SelectItem& i) { return to_string(*i.expr) + as_text(i.alias); }));
 		if (c.where) out += "\n  where:    " + to_string(*c.where);
 		if (!c.order_by.empty()) {
 			out += "\n  order by: " +

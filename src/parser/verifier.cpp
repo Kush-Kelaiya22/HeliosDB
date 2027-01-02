@@ -101,8 +101,8 @@ struct Verifier {
 	}
 
 	std::optional<Diagnostic> operator()(const Select& command) const {
-		for (const ExprPtr& expr : command.projection) {
-			if (auto problem = check(*expr, true)) return problem;
+		for (const SelectItem& item : command.projection) {
+			if (auto problem = check(*item.expr, true)) return problem;
 		}
 		return command.where ? check(*command.where, true) : std::nullopt;
 	}

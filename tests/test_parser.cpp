@@ -87,6 +87,9 @@ void test_commands() {
 	        "UPDATE t\n  set:      a = (a + 1), b = 'x'\n  where:    (id = 3)");
 	accepts("DROP TABLE users;", "DROP TABLE users");
 	accepts("drop database shop;", "DROP DATABASE shop");
+	accepts("SELECT age AS years, u.age + 1 AS next FROM users AS u ORDER BY years;",
+	        "SELECT FROM users AS u\n  columns:  age AS years, (u.age + 1) AS next\n  order by: years ASC");
+	accepts("SELECT a, b AS c FROM t", "SELECT FROM t\n  columns:  a, b AS c");
 	accepts("CREATE TABLE t (id INT PRIMARY KEY, mail TEXT UNIQUE NOT NULL, age INT);",
 	        "CREATE TABLE t\n  columns:  id INT PRIMARY KEY, mail TEXT UNIQUE NOT NULL, age INT");
 	accepts("CREATE TABLE t (key TEXT NOT NULL UNIQUE)", "CREATE TABLE t\n  columns:  key TEXT UNIQUE NOT NULL");
@@ -130,6 +133,9 @@ void test_syntax_errors() {
 	rejects("DROP users", 5, "expected DATABASE or TABLE");
 	rejects("DROP TABLE", 10, "expected a table name");
 	rejects("DROP TABLE a, b", 12, "the end of the command");
+	rejects("SELECT a AS FROM t", 12, "reserved word");
+	rejects("SELECT * FROM t AS", 18, "a name after AS");
+	rejects("SELECT * AS x FROM t", 9, "expected FROM");
 	rejects("CREATE TABLE t (a INT PRIMARY)", 29, "expected KEY");
 	rejects("CREATE TABLE t (a INT NOT b)", 26, "expected NULL");
 	rejects("SELECT FROM t", 7, "expected a value or a column, but found 'FROM'");
