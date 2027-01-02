@@ -87,6 +87,9 @@ void test_commands() {
 	        "UPDATE t\n  set:      a = (a + 1), b = 'x'\n  where:    (id = 3)");
 	accepts("DROP TABLE users;", "DROP TABLE users");
 	accepts("drop database shop;", "DROP DATABASE shop");
+	accepts("CREATE TABLE t (id INT PRIMARY KEY, mail TEXT UNIQUE NOT NULL, age INT);",
+	        "CREATE TABLE t\n  columns:  id INT PRIMARY KEY, mail TEXT UNIQUE NOT NULL, age INT");
+	accepts("CREATE TABLE t (key TEXT NOT NULL UNIQUE)", "CREATE TABLE t\n  columns:  key TEXT UNIQUE NOT NULL");
 	accepts("SELECT*FROM t;", "SELECT FROM t\n  columns:  *");
 	accepts("SELECT(a+b)*(c-d),u.x FROM t WHERE a>=21 ORDER BY t.a DESC,b;",
 	        "SELECT FROM t\n  columns:  ((a + b) * (c - d)), u.x\n  where:    (a >= 21)\n  order by: t.a DESC, b ASC");
@@ -127,6 +130,8 @@ void test_syntax_errors() {
 	rejects("DROP users", 5, "expected DATABASE or TABLE");
 	rejects("DROP TABLE", 10, "expected a table name");
 	rejects("DROP TABLE a, b", 12, "the end of the command");
+	rejects("CREATE TABLE t (a INT PRIMARY)", 29, "expected KEY");
+	rejects("CREATE TABLE t (a INT NOT b)", 26, "expected NULL");
 	rejects("SELECT FROM t", 7, "expected a value or a column, but found 'FROM'");
 	rejects("SELECT a", 8, "expected FROM, but the command ended");
 	rejects("SELECT * t", 9, "expected FROM");
@@ -165,6 +170,7 @@ void test_verification() {
 	rejects("DELETE FROM t WHERE 'x' + 1 = 2", 20, "arithmetic needs numbers");
 	rejects("UPDATE t SET a = 1, A = 2", 20, "listed twice");
 	rejects("UPDATE t SET a = 'x' + 1", 17, "arithmetic needs numbers");
+	rejects("CREATE TABLE t (a INT PRIMARY KEY, b INT PRIMARY KEY)", 35, "only one PRIMARY KEY");
 	rejects("SELECT a + 'x' FROM t", 11, "arithmetic needs numbers");
 	rejects("SELECT * FROM t WHERE -true = a", 23, "arithmetic needs numbers");
 }

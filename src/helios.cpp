@@ -47,6 +47,7 @@ constexpr std::string_view command_help =
 	"  UPDATE table SET column = value, ... [WHERE condition];\n"
 	"  DROP DATABASE name;   DROP TABLE name;\n"
 	"  SELECT * | expression, ... FROM table\n"
+	"  CREATE TABLE name (column TYPE [PRIMARY KEY | UNIQUE | NOT NULL], ...);\n"
 	"         [WHERE condition] [ORDER BY column [ASC | DESC], ...];\n"
 	"  HELP   EXIT\n"
 	"\n"

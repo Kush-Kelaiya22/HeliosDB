@@ -70,7 +70,17 @@ std::optional<Diagnostic> check(const Expr& expr, bool allow_columns) {
 }
 
 struct Verifier {
-	std::optional<Diagnostic> operator()(const CreateTable& command) const { return find_duplicate(command.columns); }
+		std::optional<Diagnostic> operator()(const CreateTable& command) const {
+		if (auto problem = find_duplicate(command.columns)) return problem;
+
+		bool has_key = false;
+		for (const ColumnDef& column : command.columns) {
+			if (!column.primary_key) continue;
+			if (has_key) return Diagnostic{"a table can have only one PRIMARY KEY", column.offset};
+			has_key = true;
+		}
+		return std::nullopt;
+	}
 
 	std::optional<Diagnostic> operator()(const Insert& command) const {
 		if (auto problem = find_duplicate(command.columns)) return problem;

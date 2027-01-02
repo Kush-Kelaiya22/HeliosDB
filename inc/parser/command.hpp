@@ -55,6 +55,9 @@ namespace helios{
         std::string name;
         DataType type;
         std::size_t offset;
+        bool primary_key = false;
+        bool unique = false;
+        bool not_null = false;
     };
 
     struct InsertColumn{

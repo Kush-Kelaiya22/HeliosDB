@@ -70,6 +70,14 @@ struct ExprPrinter {
 	}
 };
 
+std::string to_text(const ColumnDef& column) {
+	std::string out = column.name + " " + std::string(to_string(column.type));
+	if (column.primary_key) return out + " PRIMARY KEY";
+	if (column.unique) out += " UNIQUE";
+	if (column.not_null) out += " NOT NULL";
+	return out;
+}
+
 struct CommandPrinter {
 	std::string operator()(const Exit&) const { return "EXIT"; }
 	std::string operator()(const Help&) const { return "HELP"; }
@@ -80,8 +88,7 @@ struct CommandPrinter {
 	std::string operator()(const CreateDatabase& c) const { return "CREATE DATABASE " + c.database; }
 
 	std::string operator()(const CreateTable& c) const {
-		return "CREATE TABLE " + c.table + "\n  columns:  " +
-		       join(c.columns, [](const ColumnDef& d) { return d.name + " " + std::string(to_string(d.type)); });
+		return "CREATE TABLE " + c.table + "\n  columns:  " + join(c.columns, [](const ColumnDef& d) { return to_text(d); });
 	}
 
 	std::string operator()(const Insert& c) const {

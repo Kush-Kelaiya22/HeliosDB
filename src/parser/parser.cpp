@@ -119,6 +119,7 @@ bool usable_as_name(TokenDesc desc) {
 	case TokenDesc::Show:
 	case TokenDesc::Database:
 	case TokenDesc::Databases:
+	case TokenDesc::Key:
 	case TokenDesc::Tables: return true;
 	default: return data_type(desc).has_value();
 	}
@@ -209,7 +210,7 @@ private:
 		}
 	}
 
-	CreateTable create_table() {
+		CreateTable create_table() {
 		CreateTable command{name("a table name"), {}};
 		expect(TokenDesc::LeftParen, "'(' and the columns");
 		comma_list([&] {
@@ -219,9 +220,29 @@ private:
 			if (!type) unexpected("a type (INT, FLOAT, DECIMAL, DATETIME, BOOL, TEXT or BLOB)");
 			pos_++;
 			command.columns.push_back({std::move(column), *type, at});
+			constraints(command.columns.back());
 		});
 		expect(TokenDesc::RightParen, "',' or ')'");
 		return command;
+	}
+
+		/** Reads any number of constraints after a column's type, in any order. */
+	void constraints(ColumnDef& column) {
+		while (true) {
+			if (accept(TokenDesc::Primary)) {
+				expect(TokenDesc::Key, "KEY");
+				column.primary_key = true;
+				column.unique = true;
+				column.not_null = true;
+			} else if (accept(TokenDesc::Unique)) {
+				column.unique = true;
+			} else if (accept(TokenDesc::Not)) {
+				expect(TokenDesc::Null, "NULL");
+				column.not_null = true;
+			} else {
+				return;
+			}
+		}
 	}
 
 	Insert insert() {
@@ -242,6 +263,7 @@ private:
 			expect(TokenDesc::RightParen, "',' or ')'");
 			command.rows.push_back(std::move(row));
 		});
+
 		return command;
 	}
 
